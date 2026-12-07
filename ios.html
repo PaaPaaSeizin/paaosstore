@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>PaaOS Glide</title>
     <script>const displaycamera =  false;</script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -21691,6 +21694,97 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
                 return false;
             }
         };
+
+        /* --- フルスクリーン: iPhone対策 ---
+           iPhone のブラウザ (Chrome含む全てWebKit) は要素の
+           Fullscreen API が存在しないため、元の toggleFullscreen は
+           requestFullscreen が undefined で例外になり無反応だった。
+           APIが無い環境では #device.fullscreen-mode を使う
+           疑似フルスクリーンに切り替える。APIがある環境 (PC/Android/
+           iPad) は従来どおり本物を使う (webkit接頭辞も対応)。 */
+        var pseudoFsOn = false;
+        var fsStyle = document.createElement('style');
+        fsStyle.textContent =
+            '#device.fullscreen-mode { height: 100vh !important; height: 100dvh !important; }' +
+            'html.paa-pseudo-fs #device { margin: 0 auto !important; }';
+        document.head.appendChild(fsStyle);
+
+        function fsState() {
+            return !!(document.fullscreenElement || document.webkitFullscreenElement || pseudoFsOn);
+        }
+        function syncFsItem() {
+            var item = (k.quickItems || []).find(function (i) { return i.id === 'fullscreen'; });
+            if (item) {
+                var on = fsState();
+                item.icon = on ? '⤢' : '⛶';
+                item.label = on ? '解除' : 'フルスクリーン';
+            }
+        }
+        var origUpdateQuickPanel = k.updateQuickPanel.bind(k);
+        k.updateQuickPanel = function () {
+            origUpdateQuickPanel();
+            if (pseudoFsOn) {
+                /* 元実装は fullscreenElement だけ見てラベルを戻すので直す */
+                syncFsItem();
+                if (k.panelActive && typeof k.renderQuickPanel === 'function') k.renderQuickPanel();
+            }
+        };
+        var origToggleFullscreen = k.toggleFullscreen.bind(k);
+        k.toggleFullscreen = function () {
+            var rootEl = document.documentElement;
+            var req = rootEl.requestFullscreen || rootEl.webkitRequestFullscreen;
+            if (typeof req === 'function' && document.fullscreenEnabled !== false) {
+                if (document.fullscreenElement || document.webkitFullscreenElement) {
+                    var exit = document.exitFullscreen || document.webkitExitFullscreen;
+                    if (exit) { try { exit.call(document); } catch (e) {} }
+                    setTimeout(function () { syncFsItem(); try { k.updateQuickPanel(); } catch (e) {} }, 150);
+                    return;
+                }
+                try {
+                    var p = req.call(rootEl);
+                    if (p && typeof p.catch === 'function') {
+                        p.catch(function () { setPseudoFs(true); });
+                    }
+                    setTimeout(function () {
+                        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                            /* 要求が黙って失敗する環境向けの保険 */
+                            if (!pseudoFsOn) setPseudoFs(true);
+                        }
+                        syncFsItem();
+                        try { k.updateQuickPanel(); } catch (e) {}
+                    }, 350);
+                } catch (e) {
+                    setPseudoFs(true);
+                }
+                return;
+            }
+            /* Fullscreen API が無い環境 (iPhone等) は疑似フルスクリーン */
+            setPseudoFs(!pseudoFsOn);
+        };
+        function setPseudoFs(on) {
+            pseudoFsOn = on;
+            var dev = document.getElementById('device');
+            if (dev) dev.classList.toggle('fullscreen-mode', on);
+            document.documentElement.classList.toggle('paa-pseudo-fs', on);
+            if (on) { try { window.scrollTo(0, 0); } catch (e) {} }
+            syncFsItem();
+            try { k.updateQuickPanel(); } catch (e) {}
+            if (on && !setPseudoFs._notified && k.root) {
+                setPseudoFs._notified = true;
+                try {
+                    var pp = k.showOSPopup && k.showOSPopup('フルスクリーン',
+                        'この端末のブラウザは全画面表示に対応していないため、画面いっぱいに広げて表示しています。\nブラウザのバーまで消したい場合は、共有メニューから「ホーム画面に追加」して開いてください。');
+                    if (pp && typeof pp.catch === 'function') pp.catch(function () {});
+                } catch (e) {}
+            }
+        }
+        document.addEventListener('fullscreenchange', syncFsItem);
+        document.addEventListener('webkitfullscreenchange', function () {
+            var dev = document.getElementById('device');
+            var on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+            if (dev && !pseudoFsOn) dev.classList.toggle('fullscreen-mode', on);
+            syncFsItem();
+        });
 
         /* --- 設定アプリ > 一般 にカードを追加 --- */
         var origRenderSysApp = k.renderSysApp.bind(k);
