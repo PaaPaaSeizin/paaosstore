@@ -2694,7 +2694,7 @@ html[data-theme="light"].fluid-glow-level-high #dock {
         <span id="clock">00:00</span>
     </div>
     <div id="status-right" class="status-half">
-        <div style="display:flex; gap:8px;"><span id="root-indicator" style="color:var(--accent); display:none;">#</span><span>Glide</span><span>3.4</span></div>
+        <div style="display:flex; gap:8px;"><span id="root-indicator" style="color:var(--accent); display:none;">#</span><span>Glide</span><span>3.5</span></div>
     </div>
 </div>
 
@@ -2752,7 +2752,7 @@ html[data-theme="light"].fluid-glow-level-high #dock {
     <div id="recovery-screen">
   <div id="recovery-header">
     <div style="font-size:22px; font-weight:bold;">PaaOS Recovery</div>
-    <div style="font-size:12px; opacity:0.6;">v3.4 - システムリカバリーモード</div>
+    <div style="font-size:12px; opacity:0.6;">v3.5 - システムリカバリーモード</div>
   </div>
   <div id="recovery-body">
     <div id="recovery-menu"></div>
@@ -3862,7 +3862,7 @@ case 'paaos': {
     print(asciiArt);
     print('');
     print('=== PaaOS Emergency Console 詳細 ===');
-    print('  バージョン       3.4');
+    print('  バージョン       3.5');
     print('  作者            PaaPaaSeizin');
     print('  コマンド数       13 (help で一覧)');
     print('  ファイル操作     コピー/移動/削除等');
@@ -5322,9 +5322,9 @@ async getLocalVersion() {
             const sysDir = await this.root.getDirectoryHandle('system', { create: true });
             const versionHandle = await sysDir.getFileHandle('version.txt', { create: true });
             const writable = await versionHandle.createWritable();
-            await writable.write('3.4');
+            await writable.write('3.5');
             await writable.close();
-            return '3.4';
+            return '3.5';
         } catch(e2) {
             console.warn('バージョンファイルの作成に失敗:', e2);
             return '0.0.0';
@@ -5371,14 +5371,14 @@ async checkForUpdates(force = false) {
         const info = JSON.parse(text);
 
                 // バージョン比較（semver風）
-        // ★ 数値とドットだけを抽出する関数（例: "PF.3.4.06.R" → "3.4.06"）
+        // ★ 数値とドットだけを抽出する関数（例: "PF.3.5.06.R" → "3.5.06"）
         const extractNumeric = (str) => {
             const match = str.match(/\d+(\.\d+)*/);
             return match ? match[0].split('.').map(Number) : [];
         };
 
-        const localParts = extractNumeric(localVersion);   // "3.4" → [2, 3]
-        const remoteParts = extractNumeric(info.version);  // "PF.3.4.06.R" → [2, 3, 6]
+        const localParts = extractNumeric(localVersion);   // "3.5" → [2, 3]
+        const remoteParts = extractNumeric(info.version);  // "PF.3.5.06.R" → [2, 3, 6]
 
         let isNewer = false;
         const maxLen = Math.max(localParts.length, remoteParts.length);
@@ -6278,26 +6278,25 @@ try {
         const scaleBar = 1 + Math.min(Math.abs(dy) / 400, 0.3);
         bar.style.transform = `translate(${offsetX}px, ${liftY}px) scaleX(${scaleBar})`;
 
-// ★ アプリ窓：上昇 + 縮小 + 上端を10pxでクランプ
-if (appWindowEl && dy > 0 && Math.abs(dx) < 40) {
+// ★ アプリ窓：指に吸着する追従 (v20 スマート化)
+        //  - 縮小は指数カーブで漸近 (浅いうちは素直に、深いところでは粘る)
+        //  - 窓の上端は指の動きにほぼ 1:1 (×0.92) で追従し、画面端では粘る
+        //  - 横移動にも少しだけついてくる (斜め候補の間は干渉しない)
+if (appWindowEl && dy > 0 && !this._sideCandidate) {
     const h = appWindowEl.clientHeight || 812;
-    const progress = Math.min(1, dy / 300);
-    const scale    = 1 - progress * 0.28;   // 1 → 0.72
+    const p = 1 - Math.exp(-dy / 260);          // 0→1 へ漸近
+    const scale = 1 - p * 0.24;                  // 1 → 0.76
 
     // ★ 見た目の角丸を常に 43px（device 内側の半径）に保つ
-    //   CSS radius = 見た目 / scale
     const VISUAL_RADIUS = 43;
     const radius = VISUAL_RADIUS / scale;
 
-    // 中央原点での自然な top オフセット（= h(1-s)/2）
-    const naturalTop = h * (1 - scale) / 2;
+    // 上端の移動量 = -dy×0.92 (上限は画面の -35% でラバーバンド)
+    const topMove = Math.max(-h * 0.35, -dy * 0.92);
+    const shiftY = topMove - h * (1 - scale) / 2;   // 中央原点の translateY に換算
+    const shiftX = dx * 0.45;
 
-    // 上端が10pxを下回らないように上方向シフトを制限
-    const maxUp    = Math.max(0, naturalTop - 10);
-    const actualUp = Math.min(dy * 0.88, maxUp);
-    const shiftY   = -actualUp;
-
-    appWindowEl.style.transform = `translateY(${shiftY}px) scale(${scale})`;
+    appWindowEl.style.transform = `translateY(${shiftY}px) translateX(${shiftX}px) scale(${scale})`;
     // ★ !important で .flatten-radius の 0 !important に勝たせる
     appWindowEl.style.setProperty('border-radius', `${radius}px`, 'important');
     appWindowEl.style.overflow = 'hidden';
@@ -10650,7 +10649,7 @@ if (!this._rerenderSettingsQuietly) {
                 <div class="settings-avatar" id="settings-avatar-egg">${initial}</div>
                 <div>
                     <h2 class="settings-hero-title">${userName} さん</h2>
-                    <p class="settings-hero-sub">PaaOS Glide 3.4 · ようこそ</p>
+                    <p class="settings-hero-sub">PaaOS Glide 3.5 · ようこそ</p>
                 </div>
             </div>
 
@@ -13132,7 +13131,7 @@ root              - OSのルート権限を取得
                     
                 case 'ver':
                 case 'version':
-                    result = `PaaOS Glide 3.4\nコマンドプロンプト(sys.cmd)`;
+                    result = `PaaOS Glide 3.5\nコマンドプロンプト(sys.cmd)`;
                     break;
                     
                 case 'date':
@@ -13507,7 +13506,7 @@ case 'buildapp':
     const infoLines = [
         "",
         "=== システム情報 ===",
-        `OS: PaaOS Glide 3.4`,
+        `OS: PaaOS Glide 3.5`,
         `ユーザー: ${this.config.userName || '未設定'}`,
         `テーマ: ${this.config.theme}`,
         `ルート権限: ${this.isRooted ? 'あり' : 'なし'}`,
@@ -16037,7 +16036,7 @@ const applyThemeToWizard = (mode) => {
                 welcome: (c) => {
                     c.innerHTML = `
                         <div class="setup-logo-text">PaaOS</div>
-                        <div class="setup-logo-sub">PaaOS GLIDE 3.4</div>
+                        <div class="setup-logo-sub">PaaOS GLIDE 3.5</div>
                         <p class="setup-desc" style="max-width:280px; margin-top:8px;">
                             あなたのデバイスに、新しいOS体験を。<br>ようこそ PaaOS へ。
                         </p>
@@ -18995,7 +18994,7 @@ const kernel = new PaaOS_Kernel();
             userName: this.config?.userName || '',
             memory: memory,
             appStats: appStats,
-            version: '3.4'
+            version: '3.5'
         };
     };
 
@@ -19065,7 +19064,7 @@ const kernel = new PaaOS_Kernel();
 })();
 
 
-// ==================== PaaOS モジュール機構 (Glide 3.4) ====================
+// ==================== PaaOS モジュール機構 (Glide 3.5) ====================
 // 追加場所: ファイル末尾、既存の extendKernel() の後ろ
 (function extendModuleSystem() {
     const k = kernel;
@@ -19503,12 +19502,26 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
     align-items: center;
     justify-content: center;
     background: rgba(10, 10, 14, 0.28);
+    backdrop-filter: blur(0px) saturate(1);
+    -webkit-backdrop-filter: blur(0px) saturate(1);
+    opacity: 0;
+    /* v17: 背景の暗転・ぼかし・シートの拡大を同じ時間軸で並行させる (iOS/ColorOS 風) */
+    transition: opacity 0.38s ease, backdrop-filter 0.45s cubic-bezier(0.32, 0.72, 0.24, 1), -webkit-backdrop-filter 0.45s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+.pf-overlay.pf-open {
+    opacity: 1;
     backdrop-filter: blur(10px) saturate(1.3);
     -webkit-backdrop-filter: blur(10px) saturate(1.3);
-    opacity: 0;
-    transition: opacity 0.28s ease;
 }
-.pf-overlay.pf-open { opacity: 1; }
+/* v17: フォルダを開いている間、後ろのホーム画面は少し縮んで退く (パラレル) */
+#device.pf-folder-opening #desktop {
+    transform: scale(0.93) translateZ(0);
+    opacity: 0.3;
+}
+#device.pf-folder-opening #dock {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.92);
+}
 .pf-sheet {
     width: 292px;
     max-height: 78%;
@@ -19521,13 +19534,16 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
     padding: 18px 16px 16px;
     box-sizing: border-box;
-    transform: scale(0.7);
+    /* v17: 初期 scale / opacity は JS がフォルダアイコンの実寸から設定する
+       (アイコンの大きさ → シートの大きさへ連続して広がる) */
+    transform: scale(0.2);
     opacity: 0;
-    transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease;
+    transition: transform 0.45s cubic-bezier(0.32, 0.72, 0.24, 1), opacity 0.3s ease;
+    will-change: transform, opacity;
     scrollbar-width: none;
 }
 .pf-sheet::-webkit-scrollbar { display: none; }
-.pf-overlay.pf-open .pf-sheet { transform: scale(1); opacity: 1; }
+/* 開いた状態の scale/opacity は JS が inline で scale(1)/1 にする (閉じる時に同じ経路でアイコン寸へ戻すため) */
 .pf-sheet-head {
     display: flex;
     align-items: center;
@@ -19982,13 +19998,30 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
     var sheetMode = 'grid'; /* 'grid' | 'picker' */
 
     function closeFolder(immediate) {
+        var fid = sheetFid;
         sheetFid = null;
+        window.__pfOpenFolderId = null;   /* v20 */
         sheetMode = 'grid';
         var ov = document.querySelector('.pf-overlay');
         if (!ov) return;
+        var device = document.getElementById('device');
+        if (device) device.classList.remove('pf-folder-opening');
+        /* フォルダアイコンを戻す (シートが縮みながら重なる位置でフェードイン) */
+        var fEl = fid ? document.getElementById('pf-folder-' + fid) : null;
+        if (fEl) { fEl.style.opacity = ''; }
         if (immediate) { ov.remove(); return; }
+        /* v17: 開くのと逆のパラレルアニメーションで閉じる。
+           シートは「開く時に記録した原点・scale (フォルダアイコン寸)」へ戻り、
+           背景のぼかし/暗転とホーム画面の復帰も同時に走る。
+           除去は最長の遷移 (0.45s) が終わってから (旧版は 260ms で切れて
+           最後にシートが跳んで見えた) */
+        var sheet = ov.querySelector('.pf-sheet');
         ov.classList.remove('pf-open');
-        setTimeout(function () { ov.remove(); }, 260);
+        if (sheet) {
+            sheet.style.transform = 'scale(' + (ov._pfScale || 0.2) + ')';
+            sheet.style.opacity = '0';
+        }
+        setTimeout(function () { ov.remove(); }, 460);
     }
 
     function openFolder(fid) {
@@ -19996,6 +20029,7 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
         if (!k || !getFolder(fid)) return;
         closeFolder(true);
         sheetFid = fid;
+        window.__pfOpenFolderId = fid;   /* v20: iOSアニメ側が参照 */
         sheetMode = 'grid';
         var device = document.getElementById('device');
         if (!device) return;
@@ -20007,16 +20041,57 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
         });
         device.appendChild(ov);
         renderSheet();
-        /* フォルダアイコンの位置から広がるように原点を設定 */
+        /* v17: フォルダアイコンから広がるパラレルアニメーション。
+           原点は「変形前のシート矩形」基準で測る (旧版は scale(0.7) が掛かった
+           rect で測っていたため原点がズレて広がり方が斜めに流れていた)。
+           シートは中央配置 (flex) なので、変形前の左上は
+           デバイス中心 − offsetWidth/Height の半分 で求まる */
         var sheet = ov.querySelector('.pf-sheet');
         var fEl = document.getElementById('pf-folder-' + fid);
+        var s0 = 0.2;
         if (sheet && fEl) {
-            var sr = sheet.getBoundingClientRect();
+            var dr = device.getBoundingClientRect();
             var fr = fEl.getBoundingClientRect();
-            sheet.style.transformOrigin = ((fr.left + fr.width / 2) - sr.left) + 'px ' + ((fr.top + fr.height / 2) - sr.top) + 'px';
+            var boxEl = fEl.querySelector('.icon-box') || fEl;
+            var br = boxEl.getBoundingClientRect();
+            var left0 = dr.left + dr.width / 2 - sheet.offsetWidth / 2;
+            var top0 = dr.top + dr.height / 2 - sheet.offsetHeight / 2;
+            sheet.style.transformOrigin = ((br.left + br.width / 2) - left0) + 'px ' + ((br.top + br.height / 2) - top0) + 'px';
+            s0 = Math.max(0.1, Math.min(0.45, br.width / Math.max(1, sheet.offsetWidth)));
+            sheet.style.transform = 'scale(' + s0 + ')';
+            sheet.style.opacity = '0';
         }
+        ov._pfScale = s0;
+        ov._pfFid = fid;
+        /* 中身のセルは少し遅れて順に現れる (iOS のフォルダ展開と同じ見え方) */
+        var cells = sheet ? sheet.querySelectorAll('.pf-cell') : [];
+        cells.forEach(function (c, i) {
+            c.style.opacity = '0';
+            c.style.transform = 'scale(0.55)';
+            c.style.transition = 'opacity 0.28s ease ' + (70 + i * 16) + 'ms, transform 0.4s cubic-bezier(0.32, 0.72, 0.24, 1) ' + (70 + i * 16) + 'ms';
+        });
         requestAnimationFrame(function () {
-            requestAnimationFrame(function () { ov.classList.add('pf-open'); });
+            requestAnimationFrame(function () {
+                ov.classList.add('pf-open');
+                device.classList.add('pf-folder-opening');
+                if (sheet) { sheet.style.transform = 'scale(1)'; sheet.style.opacity = '1'; }
+                cells.forEach(function (c) { c.style.opacity = '1'; c.style.transform = 'scale(1)'; });
+                /* 元のフォルダアイコンはシートに吸い込まれるので消す
+                   (閉じる時にシートが同じ位置へ縮みながら戻す) */
+                if (fEl) {
+                    fEl.style.transition = 'opacity 0.22s ease';
+                    fEl.style.opacity = '0';
+                }
+                /* スタッガー用の inline transition は役目を終えたら外す
+                   (残すと編集モードのセルドラッグまで遅延してしまう) */
+                setTimeout(function () {
+                    cells.forEach(function (c) {
+                        c.style.transition = '';
+                        c.style.transform = '';
+                        c.style.opacity = '';
+                    });
+                }, 750);
+            });
         });
     }
 
@@ -20219,7 +20294,7 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
                 renderSheet();
                 refreshDesktop();
             } else if (!editing) {
-                closeFolder(true);
+                closeFolder(false);   /* v20: シートの縮小とアプリの拡大を並行させる */
                 K().launch(appId, e);
             }
         }
@@ -20357,7 +20432,8 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
     var FADE_LO = 0.28, FADE_HI = 0.58;
     var HOP_V0 = -300;                 /* 上バウンドの初速 (px/s) */
     var HOP_RESPONSE = 0.38, HOP_ZETA = 0.55;
-    var LANDING_HOLD_MS = 110;         /* 着地クロスフェードの時間 (ms) */
+    var LANDING_HOLD_MS = 230;         /* 着地の総時間 (ms) v19: 実物先行表示 80ms + 飛来側フェード 150ms */
+    var LANDING_SHOW_MS = 80;          /* 実物を飛来側の下で 100% 表示して保持する時間 (再描画を隠す) */
 
     function K() { try { return (typeof kernel !== 'undefined') ? kernel : null; } catch (e) { return null; } }
     function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -20403,7 +20479,25 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
     function captureFromTarget(t) {
         if (!t || typeof t.closest !== 'function') return null;
         if (t.closest('.system-popup') || t.closest('#switcher')) return { skip: true };
-        if (t.closest('.pf-cell') || t.closest('.pf-overlay')) return { skip: true }; /* フォルダ内は従来どおり */
+        var pfCell = t.closest ? t.closest('.pf-cell') : null;
+        if (pfCell && pfCell.dataset && pfCell.dataset.appId) {
+            /* v20: フォルダ内アプリも iOS エンジンの対象にする。
+               セルのアイコン矩形から飛び、閉じる時はフォルダアイコンへ戻る */
+            var pcb = pfCell.querySelector('.icon-box') || pfCell;
+            var prc = rectInLayer(pcb);
+            if (prc) {
+                prc.appId = pfCell.dataset.appId;
+                prc.kind = 'folder';
+                prc.folderId = window.__pfOpenFolderId || null;
+                prc.cloneEl = pcb.cloneNode(true);
+                prc.el = pfCell;
+                prc.srcEl = pcb;
+                prc.labelEl = null;
+                return prc;
+            }
+            return { skip: true };
+        }
+        if (t.closest && t.closest('.pf-overlay')) return { skip: true };
         var ic = t.closest('.app-icon');
         if (ic && ic.id && ic.id.indexOf('icon-') === 0 && !ic.classList.contains('pf-folder-icon')) {
             var box = ic.querySelector('.icon-box') || ic;
@@ -20454,6 +20548,18 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
 
     /* 閉じる時の戻り先 (デスクトップ / ドックのみ) */
     function resolveHome(k, id, win) {
+        /* v20: フォルダ発アプリの帰還先はフォルダアイコン (実物が居れば実測、
+           無ければ下のフォールバック=起動時に記録したセル矩形へ) */
+        var finfo = win.__iosHomeInfo;
+        if (finfo && finfo.kind === 'folder') {
+            var fEl = finfo.folderId ? document.getElementById('pf-folder-' + finfo.folderId) : null;
+            var fBox = fEl ? (fEl.querySelector('.icon-box') || fEl) : null;
+            var fr = fBox ? rectInLayer(fBox) : null;
+            if (fr) {
+                return { appId: id, kind: 'folder', x: fr.x, y: fr.y, w: fr.w, h: fr.h,
+                         radius: 16, cloneEl: null, el: fEl, srcEl: null, labelEl: null };
+            }
+        }
         var from = (k._launchOrigins && k._launchOrigins[id]) || (win.__iosHomeInfo && win.__iosHomeInfo.kind);
         if (from === 'dock') { var d = dockSource(k, id); if (d) return d; }
         var ds = desktopSource(id);
@@ -20479,37 +20585,24 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
         return { root: el, box: el, label: null };
     }
     function hideRealIcon(st, el) {
+        /* v18: 隠すのはタイル (.icon-box) だけ。アプリ名ラベルは飛行中も
+           ホームの元の位置に固定したまま一切触らない (iOS でもラベルは
+           アイコンと一緒に飛ばない)。ラベルがホームに残ることで、着地時の
+           受け渡し対象もタイルだけになり、ズレの要素が減る */
         if (st.iconParts && st.iconParts.root === el) {
-            /* 着地クロスフェード途中で逆操作された場合: 半端な透明度を隠し直す */
             st.iconParts.box.style.opacity = '0';
-            if (st.iconParts.label) {
-                st.iconParts.label.style.transition = 'opacity 0.18s ease';
-                st.iconParts.label.style.opacity = '0';
-            }
             return;
         }
         restoreRealIcon(st);
         var parts = iconParts(el);
         if (!parts) return;
         st.iconParts = parts;
-        st.iconPrev = {
-            box: parts.box.style.opacity,
-            label: parts.label ? parts.label.style.opacity : null,
-            labelTr: parts.label ? parts.label.style.transition : null
-        };
+        st.iconPrev = { box: parts.box.style.opacity };
         parts.box.style.opacity = '0';
-        if (parts.label) {
-            parts.label.style.transition = 'opacity 0.18s ease';
-            parts.label.style.opacity = '0';
-        }
     }
     function restoreRealIcon(st) {
         if (st.iconParts) {
             st.iconParts.box.style.opacity = st.iconPrev.box || '';
-            if (st.iconParts.label) {
-                st.iconParts.label.style.opacity = st.iconPrev.label || '';
-                st.iconParts.label.style.transition = st.iconPrev.labelTr || '';
-            }
             st.iconParts = null; st.iconPrev = null;
         }
     }
@@ -20659,11 +20752,15 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
            代わりに壁紙の切り抜き (下記) を敷いて filter でぼかす */
         st.face.style.setProperty('backdrop-filter', 'none');
         st.face.style.setProperty('-webkit-backdrop-filter', 'none');
-        /* ボカシ量は静止アイコンの backdrop-filter から読む (同じ量にする) */
+        /* ボカシ量は静止アイコンの backdrop-filter から読む (同じ量にする)
+           v17: blur の px だけでなく backdrop-filter 全体 (saturate / brightness
+           含む) を切り抜き側の filter へそのまま使う。blur だけ写すと彩度・
+           明るさが実物とズレて、着地の瞬間に色が変わって見えるため */
         var blurPx = 15;
         var bf = cs.getPropertyValue('backdrop-filter') || cs.getPropertyValue('-webkit-backdrop-filter') || '';
         var bm = /blur\(([\d.]+)px\)/.exec(bf);
         if (bm) blurPx = parseFloat(bm[1]);
+        st.faceFilter = (bf && bf !== 'none') ? bf : ('blur(' + blurPx + 'px)');
         /* タイル自身の backdrop は切り抜き側が担う (二重ぼかし防止) */
         try {
             srcEl.style.setProperty('backdrop-filter', 'none');
@@ -20681,7 +20778,7 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
         var layer = document.getElementById('window-layer');
         var wp = document.createElement('div');
         wp.className = 'ios-face-wp';
-        wp.style.filter = 'blur(' + blurPx + 'px)';
+        wp.style.filter = st.faceFilter || ('blur(' + blurPx + 'px)');
         var inner = document.createElement('div');
         inner.style.backgroundImage = bgImg;
         inner.style.width = (layer ? layer.clientWidth : 375) + 'px';
@@ -20701,36 +20798,36 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
         var box = source.cloneEl ? source.cloneEl.cloneNode(true) : makeIconBox(k, win.id.replace(/^win-/, ''), source.w, source.h);
         if (box.removeAttribute) box.removeAttribute('id');
         box.style.margin = '0';
+        /* v19: クローン元の実アイコンは非表示中 (inline opacity:0) のことがあり、
+           cloneNode はその inline まで複写する。剥がさないと作り直した顔の
+           タイルが透明になり「閉じるアイコンの動きが見えない」バグになる */
+        box.style.removeProperty('opacity');
+        box.style.removeProperty('visibility');
         /* 押下フィードバック (scale(0.88) 等) の inline 状態は写さない */
         box.style.removeProperty('transform');
         box.style.setProperty('transition', 'none', 'important');
         deepCopyStyles(source.srcEl || source.cloneEl, box);
         box.style.removeProperty('transform');
         var wrap = document.createElement('div');
-        wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;pointer-events:none;';
+        wrap.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;';
         wrap.appendChild(box);
-        if (source.labelEl) {
-            var lab = source.labelEl.cloneNode(true);
-            lab.removeAttribute('id');
-            lab.style.setProperty('transition', 'none', 'important');
-            deepCopyStyles(source.labelEl, lab);
-            wrap.appendChild(lab);
-            st.faceLabel = lab;
-        } else {
-            st.faceLabel = null;
-        }
+        /* v18: ラベルのクローンは作らない (ラベルはホームに固定)。
+           顔はタイル1枚だけなので、拡大の中心 = タイルの中心になり、
+           ラベル分の補正ずらしが要らなくなる */
+        st.faceLabel = null;
+        wrap.style.transformOrigin = 'center center';
         st.face.innerHTML = '';
         st.face.appendChild(wrap);
         st.faceBox = wrap;
+        st.faceTile = box;   /* v17: 着地直前に実物と再同期するためタイル本体を保持 */
         /* 顔の背面 (色とボカシ) は、配置済みのコピーから測る。
            コピーは #desktop の外にあるので、開いている間だけ実物に掛かる
            「ぼかし無効化」の影響を受けず、静止状態のアイコンと同じ値になる */
         paintFaceBackdrop(st, box);
-        /* ラッパーの自然な大きさと、タイルの下にラベルが占める高さを測る
-           (タイル部分をカード中心に合わせるためのずらし量になる) */
+        /* ラッパーの自然な大きさ = タイルの大きさそのもの */
         st.faceNatW = wrap.offsetWidth || source.w;
         st.faceNatH = wrap.offsetHeight || source.h;
-        st.labelDrop = Math.max(0, st.faceNatH - source.h);
+        st.labelDrop = 0;   /* v18: ラベル同梱をやめたため補正量は常に 0 */
     }
     /* 進み具合 p (幅ベース) と、その時点の縦横比。
        アイコン付近では正方形 (1:1)、全画面では画面比 (H/W) へ滑らかに移る。
@@ -20752,18 +20849,67 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
        デスクトップはズーム復帰 (scale 0.85 → 1, 0.5秒) でアイコン自体が
        大きくなりながら動くため、開始時の座標へ飛ぶと着地で大きさが合わない */
     function trackLiveIcon(st, snap) {
-        if (!st.trackBox || !st.trackBox.isConnected) return;
+        if (!st.trackBox || !st.trackBox.isConnected) return false;
         var r = rectInLayer(st.trackBox);
-        if (!r || r.w < 4) return;
+        if (!r || r.w < 4) return false;
+        /* v17: 前フレームとの移動量。着地は「実アイコンが完全に静止してから」
+           始める (ズーム復帰の transform / filter トランジションが残っている
+           間に受け渡すと、受け渡し後も実物だけ動き・澄んでいき二重に変化する) */
+        var prev = st._livePrev;
+        var delta = prev ? Math.max(Math.abs(r.x - prev.x), Math.abs(r.y - prev.y),
+                                    Math.abs(r.w - prev.w), Math.abs(r.h - prev.h)) : 999;
+        st._livePrev = { x: r.x, y: r.y, w: r.w, h: r.h };
+        st._liveStable = (delta < 0.05) ? ((st._liveStable || 0) + 1) : 0;
         st.iconRect.x = r.x; st.iconRect.y = r.y; st.iconRect.w = r.w; st.iconRect.h = r.h;
         st.sW.retarget(r.w, CLOSE_RESPONSE);
         st.sCx.retarget(r.x + r.w / 2, CLOSE_RESPONSE);
         st.sCy.retarget(r.y + r.h / 2, CLOSE_RESPONSE);
         if (snap) { st.sW.snap(); st.sCx.snap(); st.sCy.snap(); }
+        return true;
+    }
+    /* v17: 実アイコン周辺の環境 (デスクトップ/壁紙の transform、実アイコンの
+       filter) が止まったかどうか。文字列が3フレーム連続で同じなら静止 */
+    function envStable(st) {
+        var sig = '';
+        try {
+            var desk = document.getElementById('desktop');
+            var wpC = document.getElementById('wallpaper-container');
+            if (desk) sig += getComputedStyle(desk).transform + '|';
+            if (wpC) sig += getComputedStyle(wpC).transform + '|';
+            if (st.trackBox) sig += getComputedStyle(st.trackBox).filter;
+        } catch (e) { return true; }
+        if (sig === st._envSig) st._envStable = (st._envStable || 0) + 1;
+        else { st._envSig = sig; st._envStable = 0; }
+        return (st._envStable || 0) >= 3;
+    }
+    /* v17: 着地開始の瞬間に、顔のタイル/ラベル/背面を実物の「今の」見た目で
+       再同期する。顔は開く時に作られたコピーのため、テーマ・壁紙・Fluid Glow
+       が変わっていたり、ズーム中の特殊状態 (ぼかし無効化) を写していると
+       実物とズレる。静止した実物から computed style を写し直し、背面の
+       ぼかし (壁紙切り抜きの filter) と地の色も実物に合わせ直す */
+    function resyncFaceToReal(st) {
+        if (!st.trackBox || !st.faceTile) return;
+        try { deepCopyStyles(st.trackBox, st.faceTile); } catch (e) {}
+        /* タイル自身の backdrop は切り抜き側が担うので再び止める (二重ぼかし防止) */
+        try {
+            st.faceTile.style.setProperty('backdrop-filter', 'none');
+            st.faceTile.style.setProperty('-webkit-backdrop-filter', 'none');
+        } catch (e) {}
+        try {
+            var cs = getComputedStyle(st.trackBox);
+            st.face.style.backgroundColor = cs.backgroundColor;
+            st.face.style.backgroundImage = cs.backgroundImage;
+            var bf = cs.getPropertyValue('backdrop-filter') || cs.getPropertyValue('-webkit-backdrop-filter') || '';
+            if (bf && bf !== 'none') {
+                st.faceFilter = bf;
+                if (st.faceWp) st.faceWp.style.filter = bf;
+            }
+        } catch (e) {}
     }
 
     function retargetOpen(st, withHop) {
         st.mode = 'open';
+        syncLayerBoost(st);
         st.boosted = false;
         st.landingAt = 0;
         st.trackBox = null;
@@ -20783,6 +20929,8 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
     function retargetClose(st, withHop) {
         var r = st.iconRect;
         st.mode = 'close';
+        st._realShown = false;
+        syncLayerBoost(st);
         st.hopClose = !!withHop;
         st.landingAt = 0;
         initHBias(st);
@@ -20842,10 +20990,12 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
            壁紙が混ざって色が薄くなることがない */
         st.inner.style.opacity = st.landingAt ? '0' : smoothstep(0.30, 0.46, p).toFixed(3);
         if (st.faceBox) {
-            /* タイル部分がカード中心に来るよう、ラベルの分だけ下げて拡大する */
+            /* v18: タイル単体をカード中心で拡大するだけ。下寄りの原因だった
+               ラベル分 translate 補正 (誤差が scale 倍に増幅) は廃止。
+               絵/文字はタイル内で実物と同じ flex 中央寄せのまま、
+               タイル自体も顔の flex 中央 + origin center で常に中心に来る */
             var fs = w / st.iconRect.w;
-            var dy = (st.labelDrop || 0) / 2 * fs;
-            st.faceBox.style.transform = (dy > 0.05 ? 'translate(0px,' + dy.toFixed(2) + 'px) ' : '') + 'scale(' + fs.toFixed(4) + ')';
+            st.faceBox.style.transform = 'scale(' + fs.toFixed(4) + ')';
         }
         /* 壁紙の切り抜きを実物の壁紙と同位置に保つ (切り抜き側の余白34px分を補正) */
         if (st.faceWpInner) {
@@ -20853,57 +21003,52 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
         }
     }
 
-    /* #window-layer 自体が z-index 1000 のスタッキング文脈を作るため、
-       中の要素をいくら上げてもドック (9000) の上には出ない。
-       アニメ中だけレイヤーごと 11000 (ドックより上、ステータスバー/ホームバー
-       12000 より下) に上げる */
-    var layerBoostCount = 0;
-    function boostLayer(win) {
-        var layer = win.parentNode;
-        if (!layer) return;
-        if (layerBoostCount === 0) {
-            layer.__iosPrevZ = layer.style.zIndex;
-            layer.style.setProperty('z-index', '11000', 'important');
-        }
-        layerBoostCount++;
-    }
-    function unboostLayer() {
-        layerBoostCount = Math.max(0, layerBoostCount - 1);
-        if (layerBoostCount !== 0) return;
+    /* z-index 方針 (v17 で変更):
+       旧版はアニメ中 #window-layer ごと 11000 へ上げていたため、飛んでいる
+       アイコンがドック (9000) やスイッチャー (10000) など本来アイコンより
+       手前にある描画まで貫通して見えた。
+       → 「固定アイコンの少し上」だけに留める:
+         - デスクトップ由来: #desktop は z=5、#window-layer は通常 1000。
+           既にアイコンの上なのでレイヤーは一切上げない。
+         - ドック由来: #dock は z=9000 なので、レイヤーは 9001 (+1) まで。
+           ステータスバー/ホームバー (12000) やパネル類は従来どおり
+           アイコンより手前に出る。
+       レイヤーを上げるのはドック由来のアニメが走っている間だけ */
+    var layerDockBoosts = 0;
+    function applyLayerZ() {
         var layer = document.getElementById('window-layer');
-        if (layer && layer.__iosPrevZ !== undefined) {
+        if (!layer) return;
+        if (layer.__iosPrevZ === undefined) layer.__iosPrevZ = layer.style.zIndex;
+        if (layerDockBoosts > 0) layer.style.setProperty('z-index', '9001', 'important');
+        else {
             layer.style.zIndex = layer.__iosPrevZ;
             delete layer.__iosPrevZ;
         }
     }
-
-    /* 着地ベール: 閉じた直後、本物のアイコンが再描画で一瞬消えかけるのを隠す。
-       飛んできたアイコンそのものを少し残し、ぼかしながらフェードで消す */
-    function spawnVeil(win, st) {
-        if (!st.faceBox || !st.iconRect) return;
-        var host = document.getElementById('device') || win.parentNode;
-        if (!host) return;
-        var veil = document.createElement('div');
-        veil.className = 'ios-landing-veil';
-        veil.dataset.appId = st.iconRect.appId || '';
-        veil.style.cssText = 'position:absolute;pointer-events:none;z-index:11000;' +
-            'left:' + st.iconRect.x + 'px;top:' + st.iconRect.y + 'px;' +
-            'width:' + st.iconRect.w + 'px;height:' + st.iconRect.h + 'px;';
-        var box = st.faceBox;
-        /* アイコン丸ごと (ラベル含む) が実物の位置に重なるようずらす */
-        box.style.transform = 'translate(' + (-((st.faceNatW || st.iconRect.w) - st.iconRect.w) / 2) + 'px, 0px)';
-        box.style.width = (st.faceNatW || st.iconRect.w) + 'px';
-        box.style.height = (st.faceNatH || st.iconRect.h) + 'px';
-        box.style.opacity = '1';
-        veil.appendChild(box);
-        host.appendChild(veil);
-        requestAnimationFrame(function () {
-            veil.style.transition = 'opacity 0.3s ease 0.22s, filter 0.3s ease 0.22s';
-            veil.style.opacity = '0';
-            veil.style.filter = 'blur(5px)';
-        });
-        setTimeout(function () { veil.remove(); }, 750);
+    function boostLayer(win) {
+        /* ベース値の記録だけ (実際の持ち上げは syncLayerBoost が要否を判断) */
+        var layer = win.parentNode;
+        if (layer && layer.__iosPrevZ === undefined) layer.__iosPrevZ = layer.style.zIndex;
     }
+    function syncLayerBoost(st) {
+        var need = !!(st.iconRect && st.iconRect.kind === 'dock');
+        if (need && !st._dockBoost) { st._dockBoost = true; layerDockBoosts++; applyLayerZ(); }
+        else if (!need && st._dockBoost) { st._dockBoost = false; layerDockBoosts = Math.max(0, layerDockBoosts - 1); applyLayerZ(); }
+    }
+    function unboostLayer(st) {
+        if (st && st._dockBoost) {
+            st._dockBoost = false;
+            layerDockBoosts = Math.max(0, layerDockBoosts - 1);
+        }
+        applyLayerZ();
+    }
+
+    /* v17: 着地ベールは廃止。
+       旧版はクロスフェード完了後にベール (タイルだけを #device 直下へ
+       置き直したもの) が 220ms 静止 → blur(5px) でフェードしており、
+       背面の壁紙切り抜きと地を失った別見た目のアイコンが、受け渡し後に
+       もう2回変化して見える元凶だった。受け渡しは着地クロスフェード
+       1回だけで完結させる。clearVeils は旧ベールの残骸掃除として残す */
     function clearVeils() {
         document.querySelectorAll('.ios-landing-veil').forEach(function (v) { v.remove(); });
     }
@@ -20930,7 +21075,7 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
     function teardown(win, st) {
         if (st.raf) cancelAnimationFrame(st.raf);
         st.raf = 0;
-        unboostLayer();
+        unboostLayer(st);
         restoreRealIcon(st);
         var inner = st.inner, face = st.face;
         if (inner && inner.parentNode === win) {
@@ -20947,7 +21092,9 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
 
     function finishAnim(k, win, st) {
         var mode = st.mode, onDone = st.onDone;
-        if (mode === 'close') spawnVeil(win, st);
+        /* v17: ベール無し。teardown 内で実アイコンの復帰 (opacity 戻し) と
+           顔の除去が同一フレーム内で同期的に行われるため、描画される
+           中間状態は存在しない */
         teardown(win, st);
         if (mode === 'close') {
             win.classList.remove('active');
@@ -20982,39 +21129,65 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
                 if (!st.trackBox && st.iconParts) st.trackBox = st.iconParts.box;
                 if (!st.landingAt) trackLiveIcon(st, false);
                 /* 閉じる: 元の位置に完全に一致するまで終わらせない */
+                /* v17: バネの収束に加えて「実アイコンの rect が3フレーム静止」
+                   「デスクトップ/壁紙の transform と実アイコンの filter が
+                   3フレーム静止」も満たすまで着地を始めない。ズーム復帰
+                   (0.5〜0.55s) や ぼかし解除 (0.5s) の途中で受け渡すと、
+                   受け渡し後も実物だけが動き・澄んで、2回目の変化になる */
+                var envOk = envStable(st);
                 var settled = st.landingAt > 0 ||
                     (elapsed > 400 &&
                      st.sW.settled(0.2, 5) && st.sCx.settled(0.2, 5) && st.sCy.settled(0.2, 5) &&
-                     (!st.hopClose || st.sHop.settled(0.4, 18)));
+                     (!st.hopClose || st.sHop.settled(0.4, 18)) &&
+                     (st._liveStable || 0) >= 3 && envOk);
                 if (settled) {
+                    /* v24: フォルダ帰還は溶け終わっているので着地処理なしで完了 */
+                    if (st.folderFade) { finishAnim(k, win, st); return; }
                     if (!st.landingAt) {
-                        /* 寸法をアイコンと完全一致させて静止フレームを作る */
+                        /* 最終位置を1回だけ確定し、寸法をアイコンと完全一致させる。
+                           以後は再計測しない (計測のたびに 0.0x px の丸めが入り、
+                           フェード中の微振動=ガクつきになるため) */
                         trackLiveIcon(st, true);
                         st.sW.snap(); st.sCx.snap(); st.sCy.snap();
                         st.hBias = st.iconRect.h - st.iconRect.w;
+                        /* 見た目 (色・ぼかし・影・角丸) を静止した実物で再同期 */
+                        resyncFaceToReal(st);
                         st.landingAt = now;
-                        if (st.iconParts && st.iconParts.label) st.iconParts.label.style.transition = 'none';
+                        /* v19: 実物を先に 100% 表示する。飛来側 (顔) が同じ
+                           位置・同じ見た目で上に被さっているため、この瞬間の
+                           見た目は変わらない。実物の backdrop-filter の
+                           再描画は、この後の保持時間に顔の下で終わる */
+                        if (st.iconParts) {
+                            st.iconParts.box.style.opacity = st.iconPrev ? (st.iconPrev.box || '') : '';
+                            st._realShown = true;
+                        }
                     }
-                    /* クロスフェード中もアイコンの動きに追従する */
-                    trackLiveIcon(st, true);
                     applyFrame(win, st);
-                    /* 着地クロスフェード: 飛んできたアイコンを薄くし、
-                       本物のアイコン+ラベルを同じ場所で濃くする (ガクッと切り替えない) */
-                    var q = clamp((now - st.landingAt) / LANDING_HOLD_MS, 0, 1);
-                    st.face.style.opacity = (1 - q).toFixed(3);
-                    if (st.iconParts) {
-                        st.iconParts.box.style.opacity = q.toFixed(3);
-                        if (st.iconParts.label) st.iconParts.label.style.opacity = q.toFixed(3);
-                    }
-                    if (q >= 1) {
+                    /* v19: フェードは飛来側だけ。対称クロスフェードは合成上
+                       途中で背景が最大25%透けて「一瞬薄くなる」ため使わない。
+                       実物は既に 100% で下に居るので、顔が薄くなる分だけ
+                       実物がそのまま透けて見え、明るさは終始一定 */
+                    var fqRaw = clamp((now - st.landingAt - LANDING_SHOW_MS) / Math.max(1, LANDING_HOLD_MS - LANDING_SHOW_MS), 0, 1);
+                    var fq = fqRaw * fqRaw * (3 - 2 * fqRaw);
+                    st.face.style.opacity = (1 - fq).toFixed(3);
+                    if (fq >= 1) {
                         finishAnim(k, win, st);
                         return;
                     }
                     st.raf = requestAnimationFrame(tick);
                     return;
                 }
-                if (elapsed > 2500) { trackLiveIcon(st, true); st.landingAt = now; st.sW.snap(); st.sCx.snap(); st.sCy.snap(); st.hBias = st.iconRect.h - st.iconRect.w; applyFrame(win, st); st.raf = requestAnimationFrame(tick); return; }
+                if (elapsed > 2500 && st.folderFade) { finishAnim(k, win, st); return; }
+                if (elapsed > 2500) { trackLiveIcon(st, true); st.landingAt = now; st.sW.snap(); st.sCx.snap(); st.sCy.snap(); st.hBias = st.iconRect.h - st.iconRect.w; if (st.iconParts && !st._realShown) { st.iconParts.box.style.opacity = st.iconPrev ? (st.iconPrev.box || '') : ''; st._realShown = true; } applyFrame(win, st); st.raf = requestAnimationFrame(tick); return; }
                 applyFrame(win, st);
+                /* v24: フォルダ帰還フェード: 残り 1.4 倍幅を切り始めて
+                   アイコン寸法で 0 になるよう、顔と中身を溶かす */
+                if (st.folderFade) {
+                    var ff = clamp((st.sW.x - st.iconRect.w) / Math.max(1, st.iconRect.w * 1.4), 0, 1);
+                    ff = ff * ff * (3 - 2 * ff);
+                    if (st.face) st.face.style.opacity = ((parseFloat(st.face.style.opacity || '1') || 0) * ff).toFixed(3);
+                    if (st.inner) st.inner.style.opacity = ((parseFloat(st.inner.style.opacity || '1') || 0) * ff).toFixed(3);
+                }
                 st.raf = requestAnimationFrame(tick);
                 return;
             }
@@ -21076,7 +21249,12 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
             var source = null;
             if (!wasActive) {
                 var skipped = false;
-                if (event && event.target) {
+                /* v20: フォルダ発は pointerdown 時点の矩形が正しい (起動と同時に
+                   シートが閉じ始め、セルの矩形が動き続けるため)。新鮮な捕捉を優先 */
+                if (lastSource && lastSource.kind === 'folder' && lastSource.appId === id &&
+                    performance.now() - lastSource.time < 1500) {
+                    source = lastSource;
+                } else if (event && event.target) {
                     var cap = captureFromTarget(event.target);
                     if (cap && cap.skip) skipped = true;
                     else if (cap && cap.appId === id) source = cap;
@@ -21094,13 +21272,15 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
             if (reversing && win.__iosAnim) {
                 st = win.__iosAnim;
                 st.onDone = null;
-                st.iconRect = { x: source.x, y: source.y, w: source.w, h: source.h, radius: source.radius };
+                delete win.__iosKilling;   /* v21: キル中断時はフラグも消す (残留すると以後キルが本体フェードに落ちる) */
+                st.iconRect = { x: source.x, y: source.y, w: source.w, h: source.h, radius: source.radius, kind: source.kind };
             } else {
                 if (win.__iosAnim) teardown(win, win.__iosAnim);
                 st = ensureCard(k, win, source);
                 setFaceBox(k, win, st, source);
             }
-            win.__iosHomeInfo = { kind: source.kind, rect: { x: source.x, y: source.y, w: source.w, h: source.h, radius: source.radius }, cloneEl: source.cloneEl || null };
+            win.__iosHomeInfo = { kind: source.kind, rect: { x: source.x, y: source.y, w: source.w, h: source.h, radius: source.radius }, cloneEl: source.cloneEl || null, folderId: source.folderId || null };
+            if (st.iconRect) st.iconRect.kind = source.kind;
             hideRealIcon(st, source.el || null);
             retargetOpen(st, true);
             applyFrame(win, st);
@@ -21133,10 +21313,14 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
                 st = ensureCard(k, win, { x: vr.x, y: vr.y, w: vr.w, h: vr.h, radius: SCREEN_RADIUS });
             }
             if (!st) st = ensureCard(k, win, { x: 0, y: 0, w: LW, h: LH, radius: SCREEN_RADIUS });
-            if (st.faceBox == null) setFaceBox(k, win, st, home);
-            st.iconRect = { x: home.x, y: home.y, w: home.w, h: home.h, radius: home.radius };
+            if (!(home && home.kind === 'folder' && st.faceBox)) setFaceBox(k, win, st, home);   /* v17: 閉じる開始時に現在の実物から作り直す (v20: フォルダ帰還で顔が残っていれば作り直さない) (開いた時の古いコピーは使わない) */
+            st.iconRect = { x: home.x, y: home.y, w: home.w, h: home.h, radius: home.radius, kind: home.kind };
             st.onDone = null;
-            hideRealIcon(st, home.el || null);
+            delete win.__iosKilling;   /* v21: キル飛行中にホームへ戻す操作はキルの取り消し */
+            /* v24: フォルダ帰還は「着地で止まる」ではなく近づきながら
+               フェードで溶けて消える (この場合だけ)。フォルダ自体は隠さない */
+            if (home.kind === 'folder') st.folderFade = true;
+            else { st.folderFade = false; hideRealIcon(st, home.el || null); }
             var p = origGoHome();
             win.style.setProperty('transition', 'none', 'important');
             win.style.setProperty('transform', 'none', 'important');
@@ -21148,9 +21332,20 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
         };
 
         k.killApp = function (id, fromSwitcher) {
-            if (fromSwitcher || id !== k.activeAppId || k.isSwitcherActive) return origKill(id, fromSwitcher);
+            if (fromSwitcher || k.isSwitcherActive) return origKill(id, fromSwitcher);
             var win = document.getElementById('win-' + id);
-            if (!win || win.__iosKilling) return origKill(id, fromSwitcher);
+            if (!win) return origKill(id, fromSwitcher);
+            /* v21: 閉じる飛行中のキルもエンジンが引き継ぐ (goHome 済みで
+               activeAppId が null でも、飛んでいる間は着地→キルに繋ぐ。
+               従来は即本体キルに落ち、飛行中の窓がフェードで消えていた) */
+            if (id !== k.activeAppId && !(win.__iosAnim && win.__iosAnim.mode === 'close')) return origKill(id, fromSwitcher);
+            if (win.__iosKilling) {
+                /* v21: キル飛行中の二度押しは即時確定させる */
+                var kst = win.__iosAnim;
+                if (kst) { finishAnim(k, win, kst); return; }
+                delete win.__iosKilling;
+                return origKill(id, fromSwitcher);
+            }
             var home = resolveHome(k, id, win);
             if (!home) return origKill(id, fromSwitcher);
             win.__iosKilling = true;
@@ -21160,9 +21355,10 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
             var layer = document.getElementById('window-layer');
             var full = { x: 0, y: 0, w: (layer && layer.clientWidth) || 375, h: (layer && layer.clientHeight) || 812, radius: SCREEN_RADIUS };
             var st = win.__iosAnim || ensureCard(k, win, full);
-            if (st.faceBox == null) setFaceBox(k, win, st, home);
-            st.iconRect = { x: home.x, y: home.y, w: home.w, h: home.h, radius: home.radius };
-            hideRealIcon(st, home.el || null);
+            if (!(home && home.kind === 'folder' && st.faceBox)) setFaceBox(k, win, st, home);   /* v17: 閉じる開始時に現在の実物から作り直す (v20: フォルダ帰還で顔が残っていれば作り直さない) */
+            st.iconRect = { x: home.x, y: home.y, w: home.w, h: home.h, radius: home.radius, kind: home.kind };
+            if (home.kind === 'folder') st.folderFade = true;
+            else { st.folderFade = false; hideRealIcon(st, home.el || null); }
             st.onDone = function () {
                 delete win.__iosKilling;
                 origKill(id, false);
@@ -21172,7 +21368,19 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
             runLoop(k, win, st);
         };
 
-        console.log('[ios-anim] iOS忠実アプリアニメーション v16 を有効化しました');
+        /* v21: 他エンジン (スイッチャーのヒーロー遷移) が飛行を正しく
+           取り消すための公開口。onDone を捨て、キルフラグを消し、teardown する */
+        k.__iosCancelAnim = function (win) {
+            if (!win) return;
+            delete win.__iosKilling;
+            var st = win.__iosAnim;
+            if (!st) return;
+            st.onDone = null;
+            if (st.raf) cancelAnimationFrame(st.raf);
+            teardown(win, st);
+        };
+
+        console.log('[ios-anim] iOS忠実アプリアニメーション v21 を有効化しました');
     }
 
     (function ready() {
@@ -21180,6 +21388,640 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
         if (!k || typeof k.launch !== 'function' || typeof k.goHome !== 'function') { setTimeout(ready, 300); return; }
         install(k);
     })();
+})();
+
+</script>
+
+<script id="sw-rework-engine">
+
+/* ============================================================
+   PaaOS Glide 追加エンジン: スイッチャー大改修 (v20)
+   - 実アプリ画面のサムネイル撮影 (html2canvas・失敗時は従来の
+     描画サムネへフォールバック)
+   - ホームバーのホバーからスイッチャーを開くと、ドラッグ中の
+     実ウィンドウがそのまま自分のカード位置へ滑り込む (ヒーロー)
+   - カードを押すと、カード位置から実ウィンドウが拡大して開く
+   - 横スクロール中、中心から遠いカードが少し縮んで下がる
+     (詰まって見える奥行き表現。transform ではなく scale /
+     translate プロパティを使うので既存アニメと競合しない)
+   本体・既存エンジンには触れず、メソッド差し替えのみ。
+   ============================================================ */
+(function () {
+    'use strict';
+    if (window.__swReworkInstalled) return;
+    window.__swReworkInstalled = true;
+
+    function boot() {
+        var k = window.kernel;
+        if (!k || typeof k.showSwitcher !== 'function' || k.__swWrapped) return false;
+        k.__swWrapped = true;
+
+        var HERO_MS = 430;
+        var HERO_EASE = 'cubic-bezier(0.32, 0.72, 0.24, 1)';
+
+        function el(id) { return document.getElementById(id); }
+        function layerRect() {
+            var layer = el('window-layer');
+            return layer ? layer.getBoundingClientRect() : { left: 0, top: 0, width: 375, height: 812 };
+        }
+        /* フル画面ウィンドウ (原点=中心) を rect へ一致させる transform */
+        function mapToRect(winW, winH, r) {
+            var s = r.w / winW;
+            return {
+                s: s,
+                tx: (r.x + r.w / 2) - winW / 2,
+                ty: (r.y + r.h / 2) - winH / 2
+            };
+        }
+
+        /* ================= 実サムネイル ================= */
+        var realThumbAt = {};   // id -> 撮影時刻 (ms)
+        var realThumbPending = {};   // id -> 撮影中フラグ (v24: 描画サムネ上書き防止)
+        function captureRealThumb(id) {
+            var win = el('win-' + id);
+            if (!win || typeof html2canvas === 'undefined') return;
+            if (win.__swCapturing) return;
+            win.__swCapturing = true;
+            realThumbPending[id] = true;
+            var snaps = null;
+            try { snaps = k._collectIframeSnapshots ? k._collectIframeSnapshots() : new Map(); }
+            catch (e) { snaps = new Map(); }
+            html2canvas(win, {
+                scale: 0.5, logging: false, useCORS: true, allowTaint: true,
+                backgroundColor: null, imageTimeout: 3000,
+                onclone: function (doc) {
+                    var cw = doc.getElementById('win-' + id);
+                    if (cw) {
+                        cw.style.transform = 'none';
+                        cw.style.opacity = '1';
+                        cw.style.visibility = 'visible';
+                    }
+                    doc.querySelectorAll('iframe').forEach(function (fr) {
+                        var key = fr.getAttribute('src') || '';
+                        var snap = snaps.get(key);
+                        if (!snap) { fr.style.visibility = 'hidden'; return; }
+                        var wrap = doc.createElement('div');
+                        wrap.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:hidden;' + (snap.bodyStyle || '');
+                        wrap.innerHTML = '<style>' + (snap.styles || '') + '</style>' + (snap.body || '');
+                        if (fr.parentNode) fr.parentNode.replaceChild(wrap, fr);
+                    });
+                }
+            }).then(function (canvas) {
+                win.__swCapturing = false;
+                realThumbPending[id] = false;
+                if (!canvas || canvas.width < 10) { captureDeviceThumb(id); return; }
+                try { localStorage.setItem('paaos_thumb_' + id, canvas.toDataURL('image/webp', 0.7)); }
+                catch (e1) {
+                    try { localStorage.setItem('paaos_thumb_' + id, canvas.toDataURL('image/jpeg', 0.7)); }
+                    catch (e2) { return; }
+                }
+                realThumbAt[id] = Date.now();
+            }).catch(function () { win.__swCapturing = false; realThumbPending[id] = false; captureDeviceThumb(id); });
+        }
+        /* ウィンドウ単位で撮れない場合は #device ごと撮る (実績のある経路) */
+        function captureDeviceThumb(id) {
+            var dev = el('device');
+            if (!dev || typeof html2canvas === 'undefined' || realThumbPending[id]) return;
+            realThumbPending[id] = true;
+            var snaps = null;
+            try { snaps = k._collectIframeSnapshots ? k._collectIframeSnapshots() : new Map(); }
+            catch (e) { snaps = new Map(); }
+            html2canvas(dev, {
+                scale: 0.42, logging: false, useCORS: true, allowTaint: true,
+                backgroundColor: null, imageTimeout: 3000,
+                onclone: function (doc) {
+                    var cw = doc.getElementById('win-' + id);
+                    if (cw) {
+                        cw.style.transform = 'none';
+                        cw.style.opacity = '1';
+                        cw.style.visibility = 'visible';
+                    }
+                    doc.querySelectorAll('iframe').forEach(function (fr) {
+                        var key = fr.getAttribute('src') || '';
+                        var snap = snaps.get(key);
+                        if (!snap) { fr.style.visibility = 'hidden'; return; }
+                        var wrap = doc.createElement('div');
+                        wrap.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:hidden;' + (snap.bodyStyle || '');
+                        wrap.innerHTML = '<style>' + (snap.styles || '') + '</style>' + (snap.body || '');
+                        if (fr.parentNode) fr.parentNode.replaceChild(wrap, fr);
+                    });
+                }
+            }).then(function (canvas) {
+                realThumbPending[id] = false;
+                if (!canvas || canvas.width < 10) return;
+                try { localStorage.setItem('paaos_thumb_' + id, canvas.toDataURL('image/webp', 0.7)); realThumbAt[id] = Date.now(); }
+                catch (e1) {
+                    try { localStorage.setItem('paaos_thumb_' + id, canvas.toDataURL('image/jpeg', 0.7)); realThumbAt[id] = Date.now(); }
+                    catch (e2) { /* 保存できなければ諦める (描画サムネのまま) */ }
+                }
+            }).catch(function () { realThumbPending[id] = false; });
+        }
+        k.__swCaptureThumb = captureRealThumb;
+
+        var origThumb = k._generateThumbnail.bind(k);
+        k._generateThumbnail = function (id) {
+            /* 直近10分以内に実写サムネがあるなら描画サムネで上書きしない */
+            if (realThumbPending[id]) return Promise.resolve();
+            if (realThumbAt[id] && Date.now() - realThumbAt[id] < 10 * 60 * 1000) return Promise.resolve();
+            var win = el('win-' + id);
+            if (win && win.classList.contains('active')) captureRealThumb(id);
+            return origThumb(id);
+        };
+
+        /* 閉じる直前 (まだ全画面で見えている瞬間) に実写サムネを撮る */
+        var origGoHomeSW = k.goHome.bind(k);
+        k.goHome = function () {
+            if (k.activeAppId) captureRealThumb(k.activeAppId);
+            return origGoHomeSW();
+        };
+        var origKillSW = k.killApp.bind(k);
+        k.killApp = function (id, fromSwitcher) {
+            if (!fromSwitcher) captureRealThumb(id);
+            return origKillSW(id, fromSwitcher);
+        };
+
+        /* v24: 起動が落ち着いた頃 (アニメ完了後・競合なし) にも撮る本命経路 */
+        var origLaunchSW = k.launch.bind(k);
+        k.launch = function (id, event) {
+            var r = origLaunchSW(id, event);
+            setTimeout(function () {
+                var w = el('win-' + id);
+                if (w && k.activeAppId === id && !w.classList.contains('minimized') && !w.__iosAnim) {
+                    captureRealThumb(id);
+                }
+            }, 1150);
+            return r;
+        };
+
+        /* ================= スクロールで詰める表現 ================= */
+        function attachPacking(container) {
+            if (!container || container.__swPack) return;
+            container.__swPack = true;
+            var ticking = false;
+            function update() {
+                ticking = false;
+                var cr = container.getBoundingClientRect();
+                var cx = cr.left + cr.width / 2;
+                container.querySelectorAll('.switcher-card').forEach(function (card) {
+                    if (card.__swHero) return;
+                    var r = card.getBoundingClientRect();
+                    var cOff = (r.left + r.width / 2) - cx;
+                    var d = Math.min(1, Math.abs(cOff) / (cr.width * 0.8));
+                    /* v22: 遠いカードほど中心へ寄り (圧縮)、縮み、下がる
+                       = スワイプに連動して奥から詰めてくる表現 */
+                    card.style.scale = (1 - d * 0.12).toFixed(3);
+                    card.style.translate = (-Math.sign(cOff) * d * 22).toFixed(1) + 'px ' + (d * 16).toFixed(1) + 'px';
+                });
+            }
+            container.addEventListener('scroll', function () {
+                if (!ticking) { ticking = true; requestAnimationFrame(update); }
+            }, { passive: true });
+            requestAnimationFrame(update);
+            setTimeout(update, 120);
+        }
+
+        var origShowSwitcher = k.showSwitcher.bind(k);
+        k.showSwitcher = function () {
+            var r = origShowSwitcher();
+            attachPacking(el('switcher-cards'));
+            /* v22: アプリ全画面中なら、その窓をカードへ滑らせる (経路共通) */
+            if (!k.__swHeroSuppress && k.activeAppId) {
+                var win = el('win-' + k.activeAppId);
+                if (win && !win.classList.contains('minimized')) {
+                    if (k.__iosCancelAnim && win.__iosAnim) {
+                        var dragT2 = win.style.transform || '';
+                        k.__iosCancelAnim(win);
+                        if (dragT2) win.style.transform = dragT2;
+                    }
+                    runHeroIn(win);
+                }
+            }
+            return r;
+        };
+
+        /* ================= ヒーロー: 実ウィンドウ → 自分のカード ================= */
+        /* スイッチャー構築済みの状態で、実ウィンドウをそのカード位置へ滑らせる。
+           カード矩形は offset 系 (レイアウト座標) で測る: #switcher の
+           scale(1.1) 遷移やカードの登場 transform の影響を受けず、
+           パディング起因の上端ズレ (=上側が削れて見える) も起きない */
+        function runHeroIn(win) {
+            if (!win) return;
+            var id = win.id.replace(/^win-/, '');
+            var container = el('switcher-cards');
+            var card = el('card-' + id);
+            if (!container || !card) return;
+            card.__swHero = true;
+            card.style.scale = '';
+            card.style.translate = '';
+            /* hero カードは実ウィンドウが演じるので隠す */
+            card.style.setProperty('opacity', '0', 'important');
+            /* 実ウィンドウを再表示 (showSwitcher が一括で隠した直後) */
+            win.style.visibility = '';
+            delete win.dataset.prevVisibility;
+            /* コンテナを最終スクロール位置へ (本体タイマーも同じ位置に寄せる) */
+            var maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+            container.scrollLeft = maxScroll;
+            var swEl = el('switcher');
+            var lr = layerRect();
+            var rect = {
+                x: (swEl ? swEl.offsetLeft : 0) + card.offsetLeft - container.scrollLeft - lr.left,
+                y: (swEl ? swEl.offsetTop : 0) + card.offsetTop - lr.top,
+                w: card.offsetWidth, h: card.offsetHeight
+            };
+            var winW = win.clientWidth || lr.width;
+            var winH = win.clientHeight || lr.height;
+            var m = mapToRect(winW, winH, rect);
+            win.style.transition = 'none';
+            win.style.transformOrigin = '50% 50%';
+            void win.offsetHeight;
+            win.style.transition = 'transform ' + HERO_MS + 'ms ' + HERO_EASE + ', border-radius ' + HERO_MS + 'ms ' + HERO_EASE;
+            win.style.transform = 'translate(' + m.tx.toFixed(1) + 'px, ' + m.ty.toFixed(1) + 'px) scale(' + m.s.toFixed(4) + ')';
+            win.style.setProperty('border-radius', (30 / Math.max(m.s, 0.01)).toFixed(1) + 'px', 'important');
+            win.style.overflow = 'hidden';
+            win.style.opacity = '1';
+            setTimeout(function () {
+                /* 受け渡し: 実ウィンドウを隠し、同じ矩形のカードを見せる */
+                win.style.visibility = 'hidden';
+                win.dataset.prevVisibility = 'visible';
+                win.style.transition = '';
+                card.style.removeProperty('opacity');
+            }, HERO_MS + 30);
+        }
+        k.__swRunHeroIn = runHeroIn;
+
+        k._triggerSwitcherFromHomeBarDrag = function (win) {
+            if (!win) { k.showSwitcher(); return; }
+            /* 飛行中の窓はまず正式に取り消す (ドラッグ姿勢は引き継ぐ) */
+            var dragT = win.style.transform || '';
+            if (k.__iosCancelAnim) k.__iosCancelAnim(win);
+            if (dragT) win.style.transform = dragT;
+            k.__swHeroSuppress = true;
+            k.showSwitcher();
+            k.__swHeroSuppress = false;
+            runHeroIn(win);
+        };
+
+        /* ================= ヒーロー: カード → 実ウィンドウ ================= */
+        var origLaunchFromSwitcher = k._launchFromSwitcher.bind(k);
+        k._launchFromSwitcher = function (id) {
+            var card = el('card-' + id);
+            var win = el('win-' + id);
+            var switcher = el('switcher');
+            if (!card || !win || !switcher) { origLaunchFromSwitcher(id); return; }
+            if (k.__iosCancelAnim) k.__iosCancelAnim(win);   /* 飛行中なら正式に取り消してから拡大する */
+            k._clearTimer('switcher');
+            k._clearTimer('switcher_open');
+            k._clearTimer('switcher_close');
+            for (var i = 0; i < 30; i++) k._clearTimer('switcher_card_' + i);
+            k.isSwitcherActive = false;
+            k._forcedLaunchOrigin = null;
+
+            var lr = layerRect();
+            var r = card.getBoundingClientRect();
+            var rect = { x: r.left - lr.left, y: r.top - lr.top, w: r.width, h: r.height };
+            var winW = lr.width, winH = lr.height;
+            var m = mapToRect(winW, winH, rect);
+
+            /* 他カードと背景はフェードで退場 */
+            switcher.querySelectorAll('.switcher-card').forEach(function (c) {
+                if (c !== card) {
+                    c.style.transition = 'opacity 0.25s ease';
+                    c.style.setProperty('opacity', '0', 'important');
+                }
+            });
+            card.style.setProperty('opacity', '0', 'important');
+            switcher.style.transition = 'opacity 0.32s ease';
+            switcher.style.opacity = '0';
+            switcher.style.pointerEvents = 'none';
+
+            /* 実ウィンドウをカードの位置・大きさで出現させる */
+            document.querySelectorAll('.window').forEach(function (w) {
+                w.style.visibility = '';
+                delete w.dataset.prevVisibility;
+            });
+            win.classList.remove('minimized');
+            win.classList.add('active');
+            k.activeAppId = id;
+            if (k.runningApps && k.runningApps.indexOf(id) < 0) k.runningApps.push(id);
+            var dock = el('dock');
+            if (dock) dock.classList.add('hidden');
+            var et = el('edit-trigger');
+            if (et) et.style.display = 'none';
+
+            var layer = el('window-layer');
+            var prevZ = layer ? layer.style.zIndex : '';
+            if (layer) layer.style.zIndex = '10600';   /* 拡大中だけスイッチャーより上 */
+
+            win.style.transition = 'none';
+            win.style.transformOrigin = '50% 50%';
+            win.style.transform = 'translate(' + m.tx.toFixed(1) + 'px, ' + m.ty.toFixed(1) + 'px) scale(' + m.s.toFixed(4) + ')';
+            win.style.setProperty('border-radius', (30 / Math.max(m.s, 0.01)).toFixed(1) + 'px', 'important');
+            win.style.overflow = 'hidden';
+            win.style.opacity = '1';
+            void win.offsetHeight;
+            win.style.transition = 'transform 0.48s ' + HERO_EASE + ', border-radius 0.48s ' + HERO_EASE;
+            win.style.transform = 'translate(0px, 0px) scale(1)';
+            win.style.setProperty('border-radius', '43px', 'important');
+
+            setTimeout(function () {
+                switcher.classList.remove('active');
+                switcher.style.display = 'none';
+                switcher.style.opacity = '';
+                switcher.style.transition = '';
+                switcher.style.pointerEvents = '';
+                if (layer) layer.style.zIndex = prevZ || '';
+                win.style.removeProperty('transform');
+                win.style.removeProperty('transition');
+                win.style.removeProperty('border-radius');
+                win.style.removeProperty('overflow');
+                win.style.transformOrigin = '';
+                if (k._armFlattenRadius) k._armFlattenRadius(win);
+                if (k._updateStatusBarColor) k._updateStatusBarColor();
+            }, 500);
+        };
+
+        console.log('[sw-rework] スイッチャー大改修 v20 を有効化しました');
+        return true;
+    }
+
+    var tries = 0;
+    var iv = setInterval(function () {
+        tries++;
+        if (boot() || tries > 120) clearInterval(iv);
+    }, 100);
+})();
+
+</script>
+
+<style id="ios-ui-style">
+
+/* ============================================================
+   v22: 通知センター / クイックパネル / スイッチャーの iOS 化
+   (やりすぎない範囲で質感とバネだけを寄せる)
+   ============================================================ */
+
+/* ---- パネル共通: 硬めのスプリング + 深いブラー ---- */
+#quick-panel, #notification-panel {
+    transition: transform 0.55s cubic-bezier(0.32, 1.22, 0.36, 1);
+    backdrop-filter: blur(30px) saturate(160%);
+    -webkit-backdrop-filter: blur(30px) saturate(160%);
+    background: rgba(24, 24, 28, 0.60);
+    border-radius: 0 0 44px 44px;
+    will-change: transform;
+}
+#panel-backdrop.active {
+    backdrop-filter: blur(15px) saturate(150%);
+    -webkit-backdrop-filter: blur(15px) saturate(150%);
+}
+
+/* ---- クイックボタン: 押すと沈んで、離すと跳ね戻る ---- */
+.quick-item {
+    transition: transform 0.5s cubic-bezier(0.34, 1.9, 0.64, 1),
+                background-color 0.25s ease,
+                box-shadow 0.25s ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+}
+.quick-item:active {
+    transform: scale(0.84);
+    background: rgba(255, 255, 255, 0.30);
+    transition: transform 0.1s ease-out, background-color 0.1s ease;
+}
+
+/* ---- 通知カード: iOS 風の浮いたカード ---- */
+#notification-list .notif-item {
+    background: rgba(255, 255, 255, 0.13) !important;
+    border-bottom: none !important;
+    border-radius: 22px !important;
+    padding: 14px 16px !important;
+    margin-bottom: 10px;
+}
+
+/* ---- スイッチャー刷新: 背景 ---- */
+#switcher {
+    background: rgba(8, 8, 12, 0.42);
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+}
+
+/* ---- スイッチャー刷新: カード ---- */
+.switcher-card {
+    width: 80% !important;
+    min-width: 80% !important;
+    height: min(540px, 68vh) !important;
+    max-height: 68vh !important;
+    border-radius: 32px !important;
+    margin-right: -40px !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5),
+                0 0 0 0.5px rgba(255, 255, 255, 0.14) !important;
+}
+/* v24: スイッチャー上端はフェードの壁 (スワイプで上が被さる硬い境目をなくす) */
+#switcher::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 120px;
+    z-index: 15;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgba(5, 5, 8, 0.55), rgba(5, 5, 8, 0));
+}
+
+/* ヘッダーはサムネの上に浮くピル (iOS 風) */
+.switcher-card-header {
+    position: absolute !important;
+    top: 10px; left: 10px; right: 10px;
+    z-index: 3;
+    min-height: 48px !important;
+    padding: 10px 14px !important;
+    border-radius: 20px !important;
+    background: rgba(28, 28, 32, 0.55) !important;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    border-bottom: none !important;
+    color: #fff !important;
+}
+.switcher-card-body {
+    border-radius: 32px;
+}
+
+</style>
+<script id="ios-panel-engine">
+
+/* ============================================================
+   PaaOS Glide 追加エンジン: パネルの iOS 化 (v22)
+   - 引き下げは指に 1:1 追従 (従来は 250px ギアード)
+   - 開き切った先は「硬い」ラバーバンド (漸近 30px) + 面の伸び
+     (scaleY・上端原点) で「広がる」感触
+   - 背景ブラー/暗転は進捗に完全連動 (従来はクラス任せで遅れた)
+   - 離した時は硬めスプリング (WAAPI・僅かな跳ね) でスナップ
+   本体メソッド (_updatePanelDrag / _finishPanelDrag /
+   _updateBackdropProgress) の差し替えのみ。他は触らない。
+   ============================================================ */
+(function () {
+    'use strict';
+    if (window.__iosPanelInstalled) return;
+    window.__iosPanelInstalled = true;
+
+    var SPRING = 'cubic-bezier(0.32, 1.22, 0.36, 1)';
+
+    function boot() {
+        var k = window.kernel;
+        if (!k || typeof k._updatePanelDrag !== 'function' || k.__iosPanel) return false;
+        k.__iosPanel = true;
+
+        function panelEl() { return document.getElementById('quick-panel'); }
+        function backdropEl() { return document.getElementById('panel-backdrop'); }
+        function setBackdrop(p) {
+            var backdrop = backdropEl();
+            if (!backdrop) return;
+            var q = Math.max(0, Math.min(1, p));
+            backdrop.style.background = 'rgba(0,0,0,' + (0.34 * q).toFixed(3) + ')';
+            var blur = (20 * q).toFixed(1);
+            backdrop.style.backdropFilter = 'blur(' + blur + 'px) saturate(150%)';
+            backdrop.style.webkitBackdropFilter = 'blur(' + blur + 'px) saturate(150%)';
+        }
+
+        k._updateBackdropProgress = function (p, animate) {
+            var backdrop = backdropEl();
+            if (!backdrop) return;
+            backdrop.style.transition = animate
+                ? 'backdrop-filter 0.3s ease, background 0.3s ease' : 'none';
+            backdrop.style.opacity = '1';
+            setBackdrop(p);
+        };
+
+        k._updatePanelDrag = function (dy) {
+            var panel = panelEl();
+            if (!panel) return;
+            var backdrop = backdropEl();
+            clearTimeout(this._panelDragCleanupTimer);
+            var panelHeight = panel.offsetHeight || 400;
+
+            if (this._panelDragBase === undefined) {
+                var base = this.panelActive ? 0 : -panelHeight;
+                try {
+                    var cs = getComputedStyle(panel);
+                    if (cs.transform && cs.transform !== 'none') {
+                        base = new DOMMatrix(cs.transform).m42;
+                    }
+                } catch (e) { /* そのまま base */ }
+                this._panelDragBase = base;
+            }
+
+            var ty = this._panelDragBase + dy;   /* 指に 1:1 */
+            var stretch = 0;
+            if (ty > 0) {
+                /* 開き切った先: 硬いラバーバンド (漸近 30px) */
+                var over = 30 * (1 - Math.exp(-ty / 30));
+                stretch = over / panelHeight;
+                ty = over;
+            } else if (ty < -panelHeight) {
+                ty = -panelHeight + (ty + panelHeight) * 0.22;
+            }
+
+            panel.style.transition = 'none';
+            panel.style.transformOrigin = '50% 0';
+            panel.style.transform =
+                'translateY(' + ty.toFixed(1) + 'px) scaleY(' + (1 + stretch * 0.35).toFixed(4) + ')';
+            if (!panel.classList.contains('active')) panel.classList.add('active');
+
+            if (backdrop) {
+                backdrop.classList.add('active');
+                backdrop.style.transition = 'none';
+                backdrop.style.opacity = '1';
+                setBackdrop(1 + ty / panelHeight);
+            }
+        };
+
+        var origFinish = k._finishPanelDrag.bind(k);
+        k._finishPanelDrag = function (dy, elapsed, isClosing) {
+            var panel = panelEl();
+            if (!panel) return origFinish(dy, elapsed, isClosing);
+            var backdrop = backdropEl();
+            var panelHeight = panel.offsetHeight || 400;
+            var DRAG_DISTANCE = Math.min(panelHeight, 250);
+            var velocity = elapsed > 0 ? Math.abs(dy) / elapsed : 0;
+            var isFlick = velocity > 0.5;
+            var shouldOpen;
+            if (isClosing) {
+                shouldOpen = !(dy < -DRAG_DISTANCE * 0.35 || (isFlick && dy < 0));
+            } else {
+                shouldOpen = (dy > DRAG_DISTANCE * 0.35) || (isFlick && dy > 0);
+            }
+            this.panelActive = shouldOpen;
+
+            var from = panel.style.transform ||
+                (shouldOpen ? 'translateY(' + (-panelHeight) + 'px) scaleY(1)' : 'translateY(0px) scaleY(1)');
+            var to = shouldOpen
+                ? 'translateY(0px) scaleY(1)'
+                : 'translateY(' + (-panelHeight) + 'px) scaleY(1)';
+            panel.style.transition = 'none';
+            var anim = null;
+            try {
+                anim = panel.animate(
+                    [{ transform: from }, { transform: to }],
+                    { duration: 520, easing: SPRING, fill: 'forwards' });
+            } catch (e) { anim = null; }
+            if (!anim) {
+                panel.style.transition = 'transform 0.5s ' + SPRING;
+                panel.style.transform = to;
+            }
+
+            if (shouldOpen) {
+                panel.classList.add('active');
+                this.renderQuickPanel();
+                this.updateQuickPanel();
+            } else {
+                panel.classList.remove('active');
+            }
+
+            if (backdrop) {
+                /* クラス側の最終値 (blur 15px / 0.32 or 0) へ滑らせてから
+                   インラインを掃除する (受け渡しの段差を作らない) */
+                backdrop.style.transition =
+                    'backdrop-filter 0.35s ease, background 0.35s ease, opacity 0.35s ease';
+                if (shouldOpen) {
+                    backdrop.classList.add('active');
+                    backdrop.onclick = () => this.togglePanel();
+                    backdrop.style.opacity = '1';
+                    backdrop.style.background = 'rgba(0,0,0,0.32)';
+                    backdrop.style.backdropFilter = 'blur(15px) saturate(150%)';
+                    backdrop.style.webkitBackdropFilter = 'blur(15px) saturate(150%)';
+                } else {
+                    backdrop.classList.remove('active');
+                    backdrop.onclick = null;
+                    backdrop.style.opacity = '1';
+                    backdrop.style.background = 'rgba(0,0,0,0)';
+                    backdrop.style.backdropFilter = 'blur(0px) saturate(150%)';
+                    backdrop.style.webkitBackdropFilter = 'blur(0px) saturate(150%)';
+                }
+            }
+
+            clearTimeout(this._panelDragCleanupTimer);
+            this._panelDragCleanupTimer = setTimeout(function () {
+                if (anim) { try { anim.cancel(); } catch (e) {} }
+                panel.style.transition = '';
+                panel.style.transform = '';
+                panel.style.transformOrigin = '';
+                if (backdrop) {
+                    backdrop.style.transition = '';
+                    backdrop.style.opacity = '';
+                    backdrop.style.background = '';
+                    backdrop.style.backdropFilter = '';
+                    backdrop.style.webkitBackdropFilter = '';
+                }
+            }, 560);
+        };
+
+        console.log('[ios-panel] パネル iOS 化 v22 を有効化しました');
+        return true;
+    }
+
+    var tries = 0;
+    var iv = setInterval(function () {
+        tries++;
+        if (boot() || tries > 120) clearInterval(iv);
+    }, 100);
 })();
 
 </script>
@@ -21786,11 +22628,94 @@ function escapeHtml(text) { if (!text) return ''; const div = document.createEle
             syncFsItem();
         });
 
+        /* --- 画面の余白設定 (上下左右) ---
+           フルスクリーン時にノッチ/ダイナミックアイランド/ホーム
+           インジケーター等で画面端が隠れる対策。設定 > 画面 から
+           上下左右の空白 (px) を調整でき、config に保存される。 */
+        var insetStyle = document.createElement('style');
+        insetStyle.textContent =
+            '#status-bar{top:var(--paa-it,0px)!important;left:var(--paa-il,0px)!important;right:var(--paa-ir,0px)!important;width:auto!important}' +
+            '#desktop{padding-top:calc(60px + var(--paa-it,0px))!important;padding-bottom:calc(120px + var(--paa-ib,0px))!important;padding-left:calc(15px + var(--paa-il,0px))!important;padding-right:calc(15px + var(--paa-ir,0px))!important}' +
+            '#window-layer{top:var(--paa-it,0px)!important;bottom:var(--paa-ib,0px)!important;left:var(--paa-il,0px)!important;right:var(--paa-ir,0px)!important}' +
+            '#lock-screen{top:var(--paa-it,0px)!important;bottom:var(--paa-ib,0px)!important;left:var(--paa-il,0px)!important;right:var(--paa-ir,0px)!important}' +
+            '#switcher{top:var(--paa-it,0px)!important;bottom:var(--paa-ib,0px)!important;left:var(--paa-il,0px)!important;right:var(--paa-ir,0px)!important}' +
+            '#dock{bottom:calc(25px + var(--paa-ib,0px))!important}' +
+            '.dock-sibling{bottom:calc(105px + var(--paa-ib,0px))!important}' +
+            '#home-bar-container{bottom:var(--paa-ib,0px)!important}' +
+            '#playing-indicator{top:calc(9px + var(--paa-it,0px))!important}';
+        document.head.appendChild(insetStyle);
+
+        function insets() {
+            if (!k.config.screenInsets || typeof k.config.screenInsets !== 'object') {
+                k.config.screenInsets = { top: 0, bottom: 0, left: 0, right: 0 };
+            }
+            return k.config.screenInsets;
+        }
+        k.applyScreenInsets = function () {
+            var ins = insets();
+            var dev = document.getElementById('device');
+            if (!dev) return;
+            dev.style.setProperty('--paa-it', (ins.top | 0) + 'px');
+            dev.style.setProperty('--paa-ib', (ins.bottom | 0) + 'px');
+            dev.style.setProperty('--paa-il', (ins.left | 0) + 'px');
+            dev.style.setProperty('--paa-ir', (ins.right | 0) + 'px');
+        };
+        k.setScreenInset = function (side, value) {
+            var ins = insets();
+            var v = Math.max(0, Math.min(80, parseInt(value, 10) || 0));
+            ins[side] = v;
+            k.applyScreenInsets();
+            var lbl = document.getElementById('inset-val-' + side);
+            if (lbl) lbl.textContent = v + 'px';
+            if (typeof k.saveConfig === 'function') k.saveConfig();
+        };
+        k.resetScreenInsets = function () {
+            k.config.screenInsets = { top: 0, bottom: 0, left: 0, right: 0 };
+            k.applyScreenInsets();
+            if (typeof k.saveConfig === 'function') k.saveConfig();
+            if (k.activeAppId === 'sys.settings' && k._rerenderSettingsQuietly) k._rerenderSettingsQuietly();
+        };
+        /* config 読み込み後に自動で反映 */
+        var origLoadConfig = k.loadConfig.bind(k);
+        k.loadConfig = async function () {
+            var r = await origLoadConfig();
+            try { k.applyScreenInsets(); } catch (e) {}
+            return r;
+        };
+        try { k.applyScreenInsets(); } catch (e) {}
+
         /* --- 設定アプリ > 一般 にカードを追加 --- */
         var origRenderSysApp = k.renderSysApp.bind(k);
         k.renderSysApp = async function (id) {
             var r = await origRenderSysApp(id);
             try {
+                if (id === 'sys.settings' && k._settingsCategory === 'display') {
+                    var dbody = document.getElementById('body-sys.settings');
+                    if (dbody && !dbody.querySelector('#paa-inset-card')) {
+                        var ins = insets();
+                        var row = function (side, label) {
+                            return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;">' +
+                                '<div style="width:28px;font-size:13px;font-weight:600;">' + label + '</div>' +
+                                '<input type="range" min="0" max="80" step="2" value="' + (ins[side] | 0) + '" ' +
+                                'style="flex:1;" oninput="kernel.setScreenInset(\'' + side + '\', this.value)">' +
+                                '<div id="inset-val-' + side + '" style="width:44px;text-align:right;font-size:12px;opacity:.8;">' + (ins[side] | 0) + 'px</div>' +
+                                '</div>';
+                        };
+                        var icard = document.createElement('div');
+                        icard.id = 'paa-inset-card';
+                        icard.className = 'settings-card';
+                        icard.innerHTML =
+                            '<div class="settings-card-title">画面の余白（上下左右）</div>' +
+                            '<div style="padding:16px;">' +
+                            '<p style="font-size:12px;line-height:1.6;margin:0 0 8px;opacity:.75;">フルスクリーンにした時に、端末のノッチやホームインジケーターで画面の端が隠れる場合に調整してください。ステータスバー、デスクトップ、ウィンドウ、ドック、ホームバーが内側に寄ります。壁紙は画面いっぱいのままです。</p>' +
+                            row('top', '上') + row('bottom', '下') + row('left', '左') + row('right', '右') +
+                            '<button class="settings-btn ghost" style="margin-top:10px;" onclick="kernel.resetScreenInsets()">リセット（全て 0）</button>' +
+                            '</div>';
+                        var page = dbody.querySelector('.settings-page') || dbody;
+                        page.appendChild(icard);
+                    }
+                    try { k.applyScreenInsets(); } catch (e) {}
+                }
                 if (id === 'sys.settings' && k._settingsCategory === 'general') {
                     var body = document.getElementById('body-sys.settings');
                     if (body && !body.querySelector('#paa-zip-card')) {
