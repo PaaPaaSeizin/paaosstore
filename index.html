@@ -985,7 +985,10 @@
             +'<button type="button" data-pm-del="'+i+'">削除</button></div>';
         }).join('') : '該当するプリセットがありません';
         document.querySelectorAll('[data-pm-del]').forEach(function(b){
-          b.onclick=function(){presets.splice(+b.dataset.pmDel,1);render();};
+          b.onclick=function(){presets.splice(+b.dataset.pmDel,1);render();
+            putFile('presets/PRESETS.json',text64(JSON.stringify(presets,null,2)),'プリセット削除')
+              .then(function(){status('GitHubから削除しました');})
+              .catch(function(e){status('GitHub削除失敗: '+e.message);});};
         });
         document.querySelectorAll('[data-pm-edit]').forEach(function(b){
           b.onclick=function(){
