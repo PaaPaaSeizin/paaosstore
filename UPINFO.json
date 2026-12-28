@@ -1,5 +1,14 @@
 {
   "version": "PG.3.5.02.R",
   "filename": "UP_PaaOS Glide 3.5.zip",
-  "description": "・アニメーション改良"
+  "description": "・アニメーション改良",
+  "delivery": {
+    "structure": "<versionDir>/<model>/os.zip",
+    "versionDir": "PaaOS Glide 3.5",
+    "generic": "PaaOS Glide 3.5/Generic/os.zip",
+    "modelPattern": "PaaOS Glide 3.5/{model}/os.zip",
+    "fallback": "generic",
+    "autoSelectByModel": true,
+    "presets": "presets/PRESETS.json"
+  }
 }
