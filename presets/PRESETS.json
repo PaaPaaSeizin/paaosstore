@@ -71,7 +71,7 @@
     "cameraPos": "left",
     "cameraSize": 20,
     "cameraOffset": 18,
-    "cameraX": -14,
+    "cameraX": -12,
     "cpu": "PaaSoC 9100",
     "cores": 8,
     "clock": 3.6,
