@@ -1024,7 +1024,10 @@
           safe:{top:+$('pm-safe-top').value,right:0,bottom:+$('pm-safe-bottom').value,left:0}};
         var i=presets.findIndex(function(x){return x.model===model;});
         if(i>=0)presets[i]=p;else presets.push(p);
-        render();status('登録しました: '+model+'（pushで反映）');
+        render();status('登録中… GitHubへpushしています: '+model);
+        putFile('presets/PRESETS.json',text64(JSON.stringify(presets,null,2)),'プリセット登録: '+model)
+          .then(function(){status('GitHubに登録しました: '+model);})
+          .catch(function(e){status('GitHub登録失敗: '+e.message+'（上の設定にトークンが必要）');});
       };
       $('pm-export').onclick=function(){
         var a=document.createElement('a');
