@@ -971,7 +971,7 @@
     </section>
     <script>
     (function(){
-      var presets=[], $=function(id){return document.getElementById(id);};
+      var presets=[], editingModel=null, shaCache={}, $=function(id){return document.getElementById(id);};
       var REPO='PaaPaaSeizin/paaosstore';
       function token(){ var t=document.getElementById('token'); return t?t.value.trim():''; }
       function status(m){ $('pm-status').textContent=m; }
@@ -1003,7 +1003,7 @@
             $('pm-cpu').value=p.cpu;$('pm-cores').value=p.cores;$('pm-clock').value=p.clock;
             $('pm-gpu').value=p.gpu;$('pm-ram').value=p.ramGB;$('pm-storage').value=p.storageGB;
             $('pm-battery').value=p.batteryMah;$('pm-network').value=p.network||'';
-            $('pm-os-model').value=p.model;
+            $('pm-os-model').value=p.model; editingModel=p.model; $('pm-add').textContent='編集を更新してGitHubへ登録';
             status('編集中: '+p.model);
           };
         });
@@ -1025,8 +1025,9 @@
           ramGB:+$('pm-ram').value,storageGB:+$('pm-storage').value,batteryMah:+$('pm-battery').value,
           network:$('pm-network').value,
           safe:{top:+$('pm-safe-top').value,right:0,bottom:+$('pm-safe-bottom').value,left:0}};
-        var i=presets.findIndex(function(x){return x.model===model;});
+        var i=presets.findIndex(function(x){return x.model===(editingModel||model);});
         if(i>=0)presets[i]=p;else presets.push(p);
+        editingModel=null; $('pm-add').textContent='プリセットを登録';
         render();status('登録中… GitHubへpushしています: '+model);
         putFile('presets/PRESETS.json',text64(JSON.stringify(presets,null,2)),'プリセット登録: '+model)
           .then(function(){status('GitHubに登録しました: '+model);})
@@ -1042,14 +1043,20 @@
         if(!t){status('上の設定にGitHubトークンを入れてください');return Promise.reject(new Error('no token'));}
         var api='https://api.github.com/repos/'+REPO+'/contents/'+path.split('/').map(encodeURIComponent).join('/');
         var head={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};
-        return fetch(api,{headers:head}).then(function(r){return r.ok?r.json():{};}).then(function(cur){
+        var doPut=function(sha){
           var body={message:message,content:base64};
-          if(cur.sha)body.sha=cur.sha;
-          return fetch(api,{method:'PUT',headers:head,body:JSON.stringify(body)});
-        }).then(function(r){
-          if(!r.ok)throw new Error('HTTP '+r.status);
-          return r;
+          if(sha)body.sha=sha;
+          return fetch(api,{method:'PUT',headers:head,body:JSON.stringify(body)}).then(function(r){
+            if(!r.ok)throw new Error('HTTP '+r.status);
+            return r.json().then(function(j){ if(j.content&&j.content.sha)shaCache[path]=j.content.sha; return r; });
+          });
+        };
+        if(shaCache[path])return doPut(shaCache[path]).catch(function(){
+          return fetch(api,{headers:head}).then(function(r){return r.ok?r.json():{};})
+            .then(function(cur){shaCache[path]=cur.sha;return doPut(cur.sha);});
         });
+        return fetch(api,{headers:head}).then(function(r){return r.ok?r.json():{};})
+          .then(function(cur){shaCache[path]=cur.sha;return doPut(cur.sha);});
       }
       function text64(text){return btoa(unescape(encodeURIComponent(text)));}
       $('pm-push').onclick=function(){
