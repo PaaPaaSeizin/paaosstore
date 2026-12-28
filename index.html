@@ -910,15 +910,18 @@
     <!-- モデル別プリセット管理（PaaEmu連携） -->
     <section id="preset-manager" style="margin-top:40px;border-top:2px solid #ccc;padding-top:20px">
       <h2>📱 モデル別プリセット管理</h2>
-      <p>管理者がプリセットを登録します。ユーザーはPaaEmuでプリセットを選ぶと、構成・スペック・サイズが決まり、OSが自動で割り振られます。アップデートはモデルごとに個別配信します。</p>
+      <p>管理者がプリセットを登録します。ユーザーはPaaEmuでプリセットを選ぶと、構成・スペック・サイズが決まり、OSが自動で割り振られます。アップデートはモデルごとに個別配信され、モデル該当なしはGenericが来ます。自動で選別されるので、ユーザーが手で選ぶ必要はありません。従来方式（UPINFO＋UP_*.zip）も残りますが、新方式のアプデは従来方式OSには来ません。</p>
       <pre>PaaOS Glide 3.5/
 |- Generic/
 |  |- os.zip        ← 共通OS
 |- &lt;モデル名&gt;/
    |- os.zip        ← モデル専用OS（あれば優先、無ければGeneric）</pre>
+
       <h3>登録済みプリセット</h3>
+      <label>モデルで探す <input id="pm-search" placeholder="例: PAA-HIGH"></label>
       <div id="preset-list">読み込み中…</div>
-      <h3>プリセットを登録</h3>
+
+      <h3>プリセットを登録 / 編集</h3>
       <div>
         <label>モデル <input id="pm-model" placeholder="PAA-X1"></label>
         <label>機種名 <input id="pm-name" placeholder="ハイエンドスマホ"></label>
@@ -929,68 +932,150 @@
         <label>DPI <input id="pm-dpi" type="number" value="420"></label>
         <label>DPR <input id="pm-dpr" type="number" step="0.25" value="2.5"></label>
         <label>リフレッシュ(Hz) <input id="pm-refresh" type="number" value="90"></label>
+        <label>角丸 <input id="pm-radius" type="number" value="44"></label>
+        <label>ベゼル <input id="pm-bezel" type="number" value="11"></label>
+        <label>カメラ <select id="pm-camera"><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="none">なし</option></select></label>
+        <label>カメラ位置 <select id="pm-camera-pos"><option value="left">左</option><option value="center" selected>中央</option><option value="right">右</option></select></label>
+        <label>カメラ大きさ(px) <input id="pm-camera-size" type="number" value="20"></label>
+        <label>上からの距離(px) <input id="pm-camera-offset" type="number" value="12"></label>
+        <label>横位置微調整(px) <input id="pm-camera-x" type="number" value="0"></label>
+        <label>セーフエリア上 <input id="pm-safe-top" type="number" value="0"></label>
+        <label>セーフエリア下 <input id="pm-safe-bottom" type="number" value="0"></label>
+        <label>CPU <input id="pm-cpu" value="Paa Silicon"></label>
+        <label>コア数 <input id="pm-cores" type="number" value="8"></label>
+        <label>クロック(GHz) <input id="pm-clock" type="number" step="0.1" value="3.0"></label>
+        <label>GPU <input id="pm-gpu" value="Paa GPU"></label>
         <label>RAM(GB) <input id="pm-ram" type="number" value="8"></label>
         <label>ストレージ(GB) <input id="pm-storage" type="number" value="128"></label>
         <label>バッテリー(mAh) <input id="pm-battery" type="number" value="5000"></label>
-        <label>カメラ <select id="pm-camera"><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="none">なし</option></select></label>
-        <label>CPU <input id="pm-cpu" value="Paa Silicon"></label>
-        <label>GPU <input id="pm-gpu" value="Paa GPU"></label>
+        <label>ネットワーク <input id="pm-network" value="5G / Wi-Fi 7"></label>
       </div>
       <p>
         <button id="pm-add" type="button">プリセットを登録</button>
         <button id="pm-export" type="button">PRESETS.jsonを書き出す</button>
+        <button id="pm-push" type="button">プリセットをGitHubへpush</button>
       </p>
-      <label>GitHubトークン（直接pushする場合のみ。このページ内だけで使います） <input id="pm-token" type="password" placeholder="ghp_..."></label>
-      <button id="pm-push" type="button">GitHubへpush</button>
+
+      <h3>モデル別OS配信</h3>
+      <div>
+        <label>バージョンフォルダ <input id="pm-version-dir" value="PaaOS Glide 3.5"></label>
+        <label>配信先モデル（空欄=Generic） <input id="pm-os-model" placeholder="PAA-X1"></label>
+        <label>os.zip <input id="pm-os-file" type="file" accept=".zip"></label>
+      </div>
+      <p>
+        <button id="pm-os-upload" type="button">os.zipをアップロード</button>
+        <button id="pm-upinfo" type="button">UPINFO.jsonの配信設定を更新</button>
+      </p>
+      <p>トークンは上の「設定」のGitHubトークンを共用します。</p>
       <p id="pm-status"></p>
     </section>
     <script>
     (function(){
       var presets=[], $=function(id){return document.getElementById(id);};
+      var REPO='PaaPaaSeizin/paaosstore';
+      function token(){ var t=document.getElementById('token'); return t?t.value.trim():''; }
+      function status(m){ $('pm-status').textContent=m; }
       function render(){
-        $('preset-list').innerHTML = presets.length ? presets.map(function(p,i){
-          return '<div><b>'+p.model+'</b> — '+p.name+' ('+p.width+'×'+p.height+' / RAM '+p.ramGB+'GB / '+p.storageGB+'GB) '
+        var q=($('pm-search').value||'').toLowerCase();
+        var hits=presets.filter(function(p){return !q||p.model.toLowerCase().indexOf(q)>=0||p.name.toLowerCase().indexOf(q)>=0;});
+        $('preset-list').innerHTML = hits.length ? hits.map(function(p){
+          var i=presets.indexOf(p);
+          return '<div><b>'+p.model+'</b> — '+p.name+' ('+p.width+'×'+p.height+' / '+p.refreshRate+'Hz / RAM '+p.ramGB+'GB / '+p.storageGB+'GB / '+p.cpu+') '
+            +'<button type="button" data-pm-edit="'+i+'">編集</button> '
             +'<button type="button" data-pm-del="'+i+'">削除</button></div>';
-        }).join('') : 'まだ登録がありません';
+        }).join('') : '該当するプリセットがありません';
         document.querySelectorAll('[data-pm-del]').forEach(function(b){
           b.onclick=function(){presets.splice(+b.dataset.pmDel,1);render();};
         });
+        document.querySelectorAll('[data-pm-edit]').forEach(function(b){
+          b.onclick=function(){
+            var p=presets[+b.dataset.pmEdit];
+            $('pm-model').value=p.model;$('pm-name').value=p.name;$('pm-maker').value=p.maker||'Paa';
+            $('pm-type').value=p.type;$('pm-width').value=p.width;$('pm-height').value=p.height;
+            $('pm-dpi').value=p.dpi;$('pm-dpr').value=p.dpr;$('pm-refresh').value=p.refreshRate;
+            $('pm-radius').value=p.radius;$('pm-bezel').value=p.bezel;$('pm-camera').value=p.camera;
+            $('pm-camera-pos').value=p.cameraPos||'center';$('pm-camera-size').value=p.cameraSize||20;
+            $('pm-camera-offset').value=p.cameraOffset==null?12:p.cameraOffset;$('pm-camera-x').value=p.cameraX||0;
+            $('pm-safe-top').value=p.safe?p.safe.top:0;$('pm-safe-bottom').value=p.safe?p.safe.bottom:0;
+            $('pm-cpu').value=p.cpu;$('pm-cores').value=p.cores;$('pm-clock').value=p.clock;
+            $('pm-gpu').value=p.gpu;$('pm-ram').value=p.ramGB;$('pm-storage').value=p.storageGB;
+            $('pm-battery').value=p.batteryMah;$('pm-network').value=p.network||'';
+            $('pm-os-model').value=p.model;
+            status('編集中: '+p.model);
+          };
+        });
       }
+      $('pm-search').addEventListener('input',render);
       fetch('presets/PRESETS.json',{cache:'no-cache'})
         .then(function(r){return r.ok?r.json():[];})
         .then(function(list){presets=list;render();})
         .catch(function(){presets=[];render();});
       $('pm-add').onclick=function(){
         var model=$('pm-model').value.trim(), name=$('pm-name').value.trim();
-        if(!model||!name){$('pm-status').textContent='モデルと機種名は必須です';return;}
+        if(!model||!name){status('モデルと機種名は必須です');return;}
         var p={model:model,name:name,maker:$('pm-maker').value||'Paa',type:$('pm-type').value,
           width:+$('pm-width').value,height:+$('pm-height').value,dpi:+$('pm-dpi').value,dpr:+$('pm-dpr').value,
-          refreshRate:+$('pm-refresh').value,radius:44,bezel:11,camera:$('pm-camera').value,
-          cpu:$('pm-cpu').value,cores:8,clock:3.0,gpu:$('pm-gpu').value,ramGB:+$('pm-ram').value,
-          storageGB:+$('pm-storage').value,batteryMah:+$('pm-battery').value,network:'5G / Wi-Fi 7',
-          safe:{top:0,right:0,bottom:0,left:0}};
+          refreshRate:+$('pm-refresh').value,radius:+$('pm-radius').value,bezel:+$('pm-bezel').value,
+          camera:$('pm-camera').value,cameraPos:$('pm-camera-pos').value,cameraSize:+$('pm-camera-size').value,
+          cameraOffset:+$('pm-camera-offset').value,cameraX:+$('pm-camera-x').value,
+          cpu:$('pm-cpu').value,cores:+$('pm-cores').value,clock:+$('pm-clock').value,gpu:$('pm-gpu').value,
+          ramGB:+$('pm-ram').value,storageGB:+$('pm-storage').value,batteryMah:+$('pm-battery').value,
+          network:$('pm-network').value,
+          safe:{top:+$('pm-safe-top').value,right:0,bottom:+$('pm-safe-bottom').value,left:0}};
         var i=presets.findIndex(function(x){return x.model===model;});
         if(i>=0)presets[i]=p;else presets.push(p);
-        render();$('pm-status').textContent='登録しました: '+model+'（書き出し or pushで反映）';
+        render();status('登録しました: '+model+'（pushで反映）');
       };
       $('pm-export').onclick=function(){
         var a=document.createElement('a');
         a.href=URL.createObjectURL(new Blob([JSON.stringify(presets,null,2)],{type:'application/json'}));
         a.download='PRESETS.json';a.click();
       };
-      $('pm-push').onclick=function(){
-        var token=$('pm-token').value.trim();
-        if(!token){$('pm-status').textContent='トークンを入れてください';return;}
-        var api='https://api.github.com/repos/PaaPaaSeizin/paaosstore/contents/presets/PRESETS.json';
-        var head={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json'};
-        fetch(api,{headers:head}).then(function(r){return r.ok?r.json():{};}).then(function(cur){
-          var body={message:'プリセット登録を更新',
-            content:btoa(unescape(encodeURIComponent(JSON.stringify(presets,null,2))))};
+      function putFile(path,base64,message){
+        var t=token();
+        if(!t){status('上の設定にGitHubトークンを入れてください');return Promise.reject(new Error('no token'));}
+        var api='https://api.github.com/repos/'+REPO+'/contents/'+path.split('/').map(encodeURIComponent).join('/');
+        var head={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};
+        return fetch(api,{headers:head}).then(function(r){return r.ok?r.json():{};}).then(function(cur){
+          var body={message:message,content:base64};
           if(cur.sha)body.sha=cur.sha;
           return fetch(api,{method:'PUT',headers:head,body:JSON.stringify(body)});
         }).then(function(r){
-          $('pm-status').textContent=r.ok?'pushしました':'push失敗: HTTP '+r.status;
-        }).catch(function(e){$('pm-status').textContent='push失敗: '+e.message;});
+          if(!r.ok)throw new Error('HTTP '+r.status);
+          return r;
+        });
+      }
+      function text64(text){return btoa(unescape(encodeURIComponent(text)));}
+      $('pm-push').onclick=function(){
+        putFile('presets/PRESETS.json',text64(JSON.stringify(presets,null,2)),'プリセット登録を更新')
+          .then(function(){status('プリセットをpushしました');})
+          .catch(function(e){status('push失敗: '+e.message);});
+      };
+      $('pm-os-upload').onclick=function(){
+        var f=$('pm-os-file').files[0];
+        if(!f){status('os.zipを選んでください');return;}
+        var dir=$('pm-version-dir').value.trim()||'PaaOS Glide 3.5';
+        var model=$('pm-os-model').value.trim()||'Generic';
+        var path=dir+'/'+model+'/os.zip';
+        var reader=new FileReader();
+        reader.onload=function(){
+          var base64=String(reader.result).split(',')[1];
+          putFile(path,base64,'モデル別OS配信: '+path)
+            .then(function(){status('アップロードしました: '+path);})
+            .catch(function(e){status('アップロード失敗: '+e.message);});
+        };
+        reader.readAsDataURL(f);
+      };
+      $('pm-upinfo').onclick=function(){
+        var dir=$('pm-version-dir').value.trim()||'PaaOS Glide 3.5';
+        fetch('UPINFO.json',{cache:'no-cache'}).then(function(r){return r.json();}).then(function(info){
+          info.delivery={structure:'<versionDir>/<model>/os.zip',versionDir:dir,
+            generic:dir+'/Generic/os.zip',modelPattern:dir+'/{model}/os.zip',
+            fallback:'generic',autoSelectByModel:true,presets:'presets/PRESETS.json',
+            legacy:'UPINFO.json + UP_*.zip（従来方式OSには従来方式だけ）'};
+          return putFile('UPINFO.json',text64(JSON.stringify(info,null,2)),'UPINFO配信設定を更新');
+        }).then(function(){status('UPINFO.jsonを更新しました');})
+          .catch(function(e){status('UPINFO更新失敗: '+e.message);});
       };
     })();
     </script>
