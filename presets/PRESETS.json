@@ -283,5 +283,100 @@
     },
     "thickness": 22,
     "hingeGap": 0
+  },
+  {
+    "name": "PaaPhone 1 Lite",
+    "maker": "Paa",
+    "model": "PAA-P-110",
+    "type": "phone",
+    "width": 440,
+    "height": 956,
+    "dpr": 2,
+    "refreshRate": 60,
+    "radius": 30,
+    "bezel": 17,
+    "camera": "teardrop",
+    "dpi": 370,
+    "foldState": "open",
+    "cameraPos": "center",
+    "cameraSize": 27,
+    "cameraOffset": 18,
+    "cameraX": -4,
+    "safe": {
+      "top": 0,
+      "right": 0,
+      "bottom": 0,
+      "left": 0
+    },
+    "cpu": "PaaSoC 4100",
+    "cores": 8,
+    "clock": 2.4,
+    "gpu": "PaaGraphics 410",
+    "ramGB": 4,
+    "storageGB": 64,
+    "batteryMah": 6100,
+    "network": "4G / Wi-Fi 6",
+    "bezelTop": 20,
+    "bezelBottom": 43,
+    "buttons": {
+      "power": {
+        "show": true,
+        "side": "right",
+        "pos": 36,
+        "len": 112
+      },
+      "volup": {
+        "show": true,
+        "side": "right",
+        "pos": 15,
+        "len": 72
+      },
+      "voldown": {
+        "show": true,
+        "side": "right",
+        "pos": 24,
+        "len": 72
+      },
+      "action": {
+        "show": true,
+        "side": "left",
+        "pos": 20,
+        "len": 64
+      }
+    },
+    "thickness": 18,
+    "hingeGap": 6,
+    "foldDisplays": {
+      "main": {
+        "width": 768,
+        "height": 882,
+        "dpi": 420,
+        "refreshRate": 120,
+        "radius": 28,
+        "bezel": 10,
+        "bezelTop": 10,
+        "bezelBottom": 10,
+        "camera": "punch",
+        "cameraPos": "center",
+        "cameraSize": 20,
+        "cameraOffset": 12,
+        "cameraX": 0
+      },
+      "sub": {
+        "width": 384,
+        "height": 882,
+        "dpi": 420,
+        "refreshRate": 120,
+        "radius": 36,
+        "bezel": 10,
+        "bezelTop": 10,
+        "bezelBottom": 10,
+        "camera": "punch",
+        "cameraPos": "center",
+        "cameraSize": 16,
+        "cameraOffset": 12,
+        "cameraX": 0
+      }
+    }
   }
 ]
