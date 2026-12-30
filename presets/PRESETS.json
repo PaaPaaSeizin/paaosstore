@@ -1,33 +1,5 @@
 [
   {
-    "model": "PAA-ENTRYPHONE",
-    "name": "エントリースマホ",
-    "maker": "Paa",
-    "type": "phone",
-    "width": 360,
-    "height": 800,
-    "dpr": 2,
-    "dpi": 320,
-    "refreshRate": 60,
-    "radius": 36,
-    "bezel": 13,
-    "camera": "teardrop",
-    "cpu": "Paa Silicon E1",
-    "cores": 8,
-    "clock": 2,
-    "gpu": "Paa GPU E",
-    "ramGB": 4,
-    "storageGB": 64,
-    "batteryMah": 5000,
-    "network": "4G / Wi-Fi 6",
-    "safe": {
-      "top": 0,
-      "right": 0,
-      "bottom": 0,
-      "left": 0
-    }
-  },
-  {
     "model": "PAA-HIGHPHONE",
     "name": "ハイエンドスマホ",
     "maker": "Paa",
