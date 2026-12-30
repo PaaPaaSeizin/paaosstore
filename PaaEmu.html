@@ -62,10 +62,78 @@ details.card>div{padding:0 13px 13px}
 #shutdown-splash{position:absolute;inset:0;z-index:26;display:none;background:#000;overflow:hidden}
 #shutdown-splash.on{display:block}
 #shutdown-splash img{position:absolute;left:50%;top:0;transform:translateX(-50%);height:100%;aspect-ratio:9/16;max-width:100%;object-fit:contain;display:block;background:#000}
-#fold-hinge{position:absolute;z-index:44;pointer-events:none;display:none;background:linear-gradient(90deg,transparent,rgba(0,0,0,.28) 46%,rgba(255,255,255,.10) 50%,rgba(0,0,0,.28) 54%,transparent)}
+/* ===== 折りたたみ物理・描画モデル =====
+   iphoneduo.io/ja/experience のシミュレーター（MIT公開 duo-web-simulator）と同じ計算モデル:
+   ヒンジは縦軸、右パネル固定、左パネルはヒンジ軸で rotateY(π-θ) 回転。
+   θ=180で平面、90で直角、0で閉。ヒンジ軸は内側ガラスの少し上。
+   シルエット中心補正 midpoint=(halfW/2)(1-cos(π-θ))、指数スムージング step=1-exp(-10dt)。
+   筐体は厚みのある箱（前面/背面/側面/上下面）で立体描画する。見た目はPaaEmu設定に従う。 */
+#sizer{transform-style:preserve-3d;perspective:5600px} /* 遠近はここだけ。二重にかけると曲げ計算と描画がずれる */
+#fold-model{position:absolute;left:50%;top:50%;transform-style:preserve-3d;will-change:transform}
+#device{transform-style:preserve-3d}
+#device.fold-3d,#device.fold-3d #screen,#device.fold-3d .side-btn,#fold-model.fold-3d #camera,#fold-model.fold-3d .side-btn,#fold-left,#fold-left .fold-screen,#fold-left .side-btn,#fold-hinge-spine{transition:none!important}
+#device.fold-3d{isolation:auto}
+#device.fold-3d #screen,#device.fold-3d #frame-body,#device.fold-3d #frame-edge{backface-visibility:hidden}
+#device.fold-3d #frame-body{box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
+#fold-left{position:absolute;top:0;display:none;transform-style:preserve-3d;will-change:transform}
+/* 筐体容器がタッチを吸わない（左側が反応しない真因）。ボタンだけ受ける */
+#fold-model.fold-3d #fold-left,#fold-model.fold-3d #device{pointer-events:none}
+#fold-model.fold-3d .side-btn{pointer-events:auto}
+.fold-face{position:absolute;inset:0;backface-visibility:hidden}
+.fold-shell{background:#1c1c1f;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
+.fold-backface{background:#1c1c1f;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
+.fold-edge{position:absolute;pointer-events:none;background:linear-gradient(90deg,#2a2a2e,#1a1a1c 45%,#232327 80%,#121214);backface-visibility:hidden}
+.fold-edge-h{background:linear-gradient(180deg,#2e2e33,#141416 45%,#232327 80%,#0e0e10)}
+/* 側面は角丸周に沿う分割壁（押し出し）。板1枚だと円柱状に離れて角で尖る */
+.fold-wall{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;pointer-events:none}
+.fold-wall i{position:absolute;left:0;top:0;display:block;pointer-events:none}
+.fold-screen{position:absolute;overflow:hidden;background:#000;isolation:isolate;contain:paint;backface-visibility:hidden}
+.fold-screen iframe{position:absolute;top:0;border:0;display:block;background:#000}
+.fold-shade{position:absolute;inset:0;pointer-events:none;background:#000;opacity:0;z-index:30}
+.fold-off{position:absolute;inset:0;background:#000;display:none;z-index:40}
+.fold-off.on{display:block}
+.fold-cam{position:absolute;z-index:45;pointer-events:none;backface-visibility:hidden;background:radial-gradient(circle at 50% 50%,#1c2f52 0 18%,#05070a 42%);box-shadow:inset 0 0 3px 1px rgba(120,160,255,.35)}
+.fold-rail{position:absolute;top:2%;bottom:2%;width:7px;border-radius:6px;pointer-events:none;
+ background:linear-gradient(90deg,#17171a,#26262a 45%,#2e2e33 55%,#1c1c1f 80%,#0e0e10);box-shadow:0 0 8px rgba(0,0,0,.45)}
+#fold-shadow{position:absolute;left:50%;bottom:-26px;height:34px;transform:translateX(-50%);display:none;pointer-events:none;
+ background:radial-gradient(ellipse at center,rgba(0,0,0,.55),transparent 68%);filter:blur(6px)}
+#fold-hinge{display:none}
+/* OSは1つだけ。表示先（サブ/メイン/通常画面）へ単一iframeを追従させる層。
+   DOM移動はiframe再読み込みになるため、再配置はtransformだけで行う。 */
+#guest-layer{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;background:#000}
+#guest-layer>*{border-radius:inherit}
+#guest-layer #camera{border-radius:50%}
+#fold-crease{position:absolute;inset:0;z-index:47;pointer-events:none;display:none}
+#fold-touch{position:absolute;inset:0;z-index:48;display:none;touch-action:none}
+/* 長押し（通常/10秒強制）をスマホでも確実に: スクロール・選択・
+   コンテキストメニュー・コールアウトと競合させない */
+.side-btn,#rail button,#btn-power-long,#btn-power-toolbar{
+ touch-action:none;user-select:none;-webkit-user-select:none;
+ -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#btn-power-toolbar{display:none}
+#hold-indicator{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);
+ z-index:70;display:none;width:min(320px,calc(100vw - 40px));pointer-events:none;
+ background:rgba(10,12,18,.88);border:1px solid var(--line);border-radius:14px;
+ padding:10px 14px;color:var(--text);font-size:12px;text-align:center}
+#hold-indicator .bar{height:6px;border-radius:99px;background:rgba(255,255,255,.14);
+ overflow:hidden;margin-top:8px}
+#hold-indicator .bar i{display:block;height:100%;width:0;background:#4da3ff;border-radius:99px}
+#hold-indicator.force .bar i{background:#ff5a52}
+@media(pointer:coarse){
+ /* 物理ボタンは表示縮小で当たり判定も小さくなるため、外側へ広げる */
+ .side-btn::before{content:'';position:absolute}
+ .side-btn[data-side="right"]::before{left:-8px;right:-26px;top:0;bottom:0}
+ .side-btn[data-side="left"]::before{left:-26px;right:-8px;top:0;bottom:0}
+ .side-btn[data-side="top"]::before{top:-26px;bottom:-8px;left:0;right:0}
+ .side-btn[data-side="bottom"]::before{top:-8px;bottom:-26px;left:0;right:0}
+}
+#device.fold-3d #screen{overflow:visible;contain:none;isolation:auto;transform-style:preserve-3d}
+#fold-hinge-spine{position:absolute;top:0;display:none;transform-style:preserve-3d;pointer-events:none}
+.spine-face{position:absolute;backface-visibility:hidden;background:linear-gradient(90deg,#232327,#121214 42%,#1c1c1f 78%,#0c0c0e);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 #glass{position:absolute;inset:0;z-index:46;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.045),transparent 26%);border-radius:inherit}
-#screen-off{position:absolute;inset:0;z-index:40;background:#000;display:none}
-#screen-off.on{display:block}
+#screen-off{position:absolute;inset:0;z-index:40;background:#000;opacity:0;visibility:hidden;transition:opacity .3s ease,visibility 0s linear .3s}
+#screen-off.on{opacity:1;visibility:visible;transition:opacity .3s ease}
+@media(prefers-reduced-motion:reduce){#screen-off{transition:none}}
 #frame-edge{position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:var(--frame-radius);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 /* UEFI */
 .uefi-head{padding:14px 16px 10px;border-bottom:1px solid rgba(255,255,255,.12);display:flex;justify-content:space-between;gap:10px;align-items:center}
@@ -100,6 +168,8 @@ input,select{background:#101012;border:1px solid #34343a;border-radius:8px}
 .side-btn[data-side="left"]::after{left:6px;top:0;width:7px;height:100%}
 .side-btn[data-side="top"]::after{top:6px;left:0;height:7px;width:100%}
 .side-btn[data-side="bottom"]::after{bottom:6px;left:0;height:7px;width:100%}
+.side-btn.fold-side-btn::after{left:24%;right:auto;top:2px;width:52%;height:calc(100% - 4px);background:linear-gradient(90deg,#17171a,#26262a 45%,#1c1c1f);border-radius:3px}
+.side-btn.fold-side-btn[data-side="top"]::after,.side-btn.fold-side-btn[data-side="bottom"]::after{left:2px;top:24%;width:calc(100% - 4px);height:52%}
 .side-btn:hover::after{background:#55555c}
 .side-btn.held::after{background:#8a8a92}
 #glass{display:none}
@@ -206,6 +276,8 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
   #toolbar .title{max-width:34vw}
   #toolbar .btn{min-height:40px;padding:8px 10px;flex:none}
   #btn-panel-open{display:inline-block;background:#2f6fed;border-color:#2f6fed;color:#fff;font-weight:800}
+  #toolbar #btn-power-toolbar{display:inline-block;min-width:64px;min-height:48px;font-size:14px;font-weight:800}
+  #hold-indicator{bottom:76px}
   #stage{padding:12px 8px 56px}
   #power-hint{bottom:14px;max-width:calc(100vw - 24px);white-space:normal;text-align:center;line-height:1.45}
   #panel{
@@ -251,6 +323,11 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+        <filter id="fold-bend" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
+          <feImage id="fold-bend-map" x="0" y="0" preserveAspectRatio="none" result="map"/>
+          <feDisplacementMap id="fold-bend-disp" in="SourceGraphic" in2="map" scale="384" xChannelSelector="R" yChannelSelector="G"/>
+        </filter></defs></svg>
 <div id="app">
 <aside id="panel" aria-label="PaaEmu設定">
   <div class="panel-head">
@@ -479,7 +556,7 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
 
         <h3 class="subhead">カメラ・セーフエリア</h3>
         <label class="f" for="c-camera">カメラ</label>
-        <select id="c-camera"><option value="none">なし</option><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option></select>
+        <select id="c-camera"><option value="none">なし</option><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="bezel">ベゼル内カメラ</option></select>
         <div class="grid2">
           <div><label class="f" for="c-camera-pos">カメラ位置</label><select id="c-camera-pos">
             <option value="left">左</option><option value="center">中央</option><option value="right">右</option></select></div>
@@ -490,6 +567,60 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
           <div><label class="f" for="c-safe-bottom">下セーフエリア</label><input type="number" id="c-safe-bottom" min="0" max="80"></div>
         </div>
 
+        <div id="fold-displays" style="display:none"><p class="hint">折りたたみはサブ画面（閉じた時）とメイン画面（開いた時）を別々に設定できます。OSは1つだけ動き、表示先が切り替わります（閉〜半開き途中=サブ、開いたらメイン）。設定はOSへも送られます。</p>
+        <h3 class="subhead">メイン画面（内側）</h3>
+        <div class="grid2">
+          <div><label class="f">横 解像度(px)</label><input type="number" id="fm-width" min="160" max="3840"></div>
+          <div><label class="f">縦 解像度(px)</label><input type="number" id="fm-height" min="160" max="3840"></div>
+          <div><label class="f">DPI</label><input type="number" id="fm-dpi" min="120" max="640" step="10"></div>
+          <div><label class="f">リフレッシュ(Hz)</label><input type="number" id="fm-refresh" min="30" max="240"></div>
+          <div><label class="f">角丸(px)</label><input type="number" id="fm-radius" min="0" max="90"></div>
+          <div><label class="f">ベゼル(px)</label><input type="number" id="fm-bezel" min="0" max="40"></div><div><label class="f">上ベゼル(px)</label><input type="number" id="fm-bezel-top" min="0" max="90"></div><div><label class="f">下ベゼル(px)</label><input type="number" id="fm-bezel-bottom" min="0" max="90"></div>
+          <div><label class="f">カメラ</label><select id="fm-camera"><option value="none">なし</option><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="bezel">ベゼル内カメラ</option></select></div>
+          <div><label class="f">カメラ位置</label><select id="fm-camera-pos"><option value="left">左</option><option value="center">中央</option><option value="right">右</option></select></div>
+          <div><label class="f">カメラ大きさ(px)</label><input type="number" id="fm-camera-size" min="8" max="60"></div>
+          <div><label class="f">上からの距離(px)</label><input type="number" id="fm-camera-offset" min="0" max="60"></div>
+          <div><label class="f">横位置微調整(px)</label><input type="number" id="fm-camera-x" min="-160" max="160"></div>
+        </div>
+        <h3 class="subhead">サブ画面（カバー）</h3>
+        <div class="grid2">
+          <div><label class="f">横 解像度(px)</label><input type="number" id="fs-width" min="160" max="3840"></div>
+          <div><label class="f">縦 解像度(px)</label><input type="number" id="fs-height" min="160" max="3840"></div>
+          <div><label class="f">DPI</label><input type="number" id="fs-dpi" min="120" max="640" step="10"></div>
+          <div><label class="f">リフレッシュ(Hz)</label><input type="number" id="fs-refresh" min="30" max="240"></div>
+          <div><label class="f">角丸(px)</label><input type="number" id="fs-radius" min="0" max="90"></div>
+          <div><label class="f">ベゼル(px)</label><input type="number" id="fs-bezel" min="0" max="40"></div><div><label class="f">上ベゼル(px)</label><input type="number" id="fs-bezel-top" min="0" max="90"></div><div><label class="f">下ベゼル(px)</label><input type="number" id="fs-bezel-bottom" min="0" max="90"></div>
+          <div><label class="f">カメラ</label><select id="fs-camera"><option value="none">なし</option><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="bezel">ベゼル内カメラ</option></select></div>
+          <div><label class="f">カメラ位置</label><select id="fs-camera-pos"><option value="left">左</option><option value="center">中央</option><option value="right">右</option></select></div>
+          <div><label class="f">カメラ大きさ(px)</label><input type="number" id="fs-camera-size" min="8" max="60"></div>
+          <div><label class="f">上からの距離(px)</label><input type="number" id="fs-camera-offset" min="0" max="60"></div>
+          <div><label class="f">横位置微調整(px)</label><input type="number" id="fs-camera-x" min="-160" max="160"></div>
+        </div></div>
+        <h3 class="subhead">折りたたみの筐体</h3>
+        <div class="grid2">
+          <div><label class="f">本体の厚み(px)</label><input type="number" id="c-thickness" min="4" max="44"></div>
+          <div><label class="f">ヒンジ幅(px)</label><input type="number" id="c-hinge-gap" min="0" max="28"></div>
+        </div>
+        <h3 class="subhead">上下ベゼル</h3>
+        <div class="grid2">
+          <div><label class="f">上ベゼル(px)</label><input type="number" id="c-bezel-top" min="0" max="90"></div>
+          <div><label class="f">下ベゼル(px)</label><input type="number" id="c-bezel-bottom" min="0" max="90"></div>
+        </div>
+        <p class="hint">ベゼル内カメラは上ベゼルの中に表示されます（上ベゼルを広げると収まります）。折りたたみはサブ/メインごとのベゼル設定が優先されます。</p>
+        <h3 class="subhead">物理ボタン</h3>
+        <div class="grid2"><div><label class="checkline"><input type="checkbox" id="btn-power-show" checked> 電源ボタンを表示</label></div>
+<div><label class="f">側</label><select id="btn-power-side"><option value="left">左</option><option value="right">右</option><option value="top">上</option><option value="bottom">下</option></select></div>
+<div><label class="f">位置(%)</label><input type="number" id="btn-power-pos" min="0" max="95"></div>
+<div><label class="f">長さ(px)</label><input type="number" id="btn-power-len" min="24" max="220"></div></div><div class="grid2"><div><label class="checkline"><input type="checkbox" id="btn-volup-show" checked> 音量＋を表示</label></div>
+<div><label class="f">側</label><select id="btn-volup-side"><option value="left">左</option><option value="right">右</option><option value="top">上</option><option value="bottom">下</option></select></div>
+<div><label class="f">位置(%)</label><input type="number" id="btn-volup-pos" min="0" max="95"></div>
+<div><label class="f">長さ(px)</label><input type="number" id="btn-volup-len" min="24" max="220"></div></div><div class="grid2"><div><label class="checkline"><input type="checkbox" id="btn-voldown-show" checked> 音量−を表示</label></div>
+<div><label class="f">側</label><select id="btn-voldown-side"><option value="left">左</option><option value="right">右</option><option value="top">上</option><option value="bottom">下</option></select></div>
+<div><label class="f">位置(%)</label><input type="number" id="btn-voldown-pos" min="0" max="95"></div>
+<div><label class="f">長さ(px)</label><input type="number" id="btn-voldown-len" min="24" max="220"></div></div><div class="grid2"><div><label class="checkline"><input type="checkbox" id="btn-action-show" checked> アクションを表示</label></div>
+<div><label class="f">側</label><select id="btn-action-side"><option value="left">左</option><option value="right">右</option><option value="top">上</option><option value="bottom">下</option></select></div>
+<div><label class="f">位置(%)</label><input type="number" id="btn-action-pos" min="0" max="95"></div>
+<div><label class="f">長さ(px)</label><input type="number" id="btn-action-len" min="24" max="220"></div></div>
         <h3 class="subhead">性能・容量</h3>
         <label class="f" for="c-cpu">CPU</label><input type="text" id="c-cpu">
         <div class="grid3">
@@ -540,7 +671,12 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
         <button class="btn grow" data-posture="open">開く</button>
       </div>
       <label class="f" for="hinge-angle">ヒンジ角</label>
-      <input type="range" id="hinge-angle" min="0" max="180" step="1">
+      <input type="range" id="hinge-angle" min="0" max="180" step="0.5">
+      <label class="f" for="fold-thickness">本体の厚み <span id="fold-thickness-val"></span></label>
+      <input type="range" id="fold-thickness" min="4" max="44" step="1">
+      <label class="f" for="fold-hinge-gap">ヒンジ幅 <span id="fold-hinge-gap-val"></span></label>
+      <input type="range" id="fold-hinge-gap" min="0" max="28" step="1">
+      <p class="hint">厚みは側面・エッジ・ヒンジ部の立体描画に反映され、保存されます。</p>
     </div>
 
     <div class="group">
@@ -664,6 +800,7 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
     <span class="title" id="toolbar-title">PaaEmu</span>
     <span class="pill off" id="toolbar-power">OFF</span>
     <button class="btn small" id="btn-panel-open" type="button">設定</button>
+    <button class="btn small" id="btn-power-toolbar" type="button" title="電源（長押し／10秒長押しで強制シャットダウン）">⏻ 電源</button>
     <span class="grow"></span>
     <button class="btn small" id="btn-vol-down">音量−</button>
     <button class="btn small" id="btn-vol-up">音量＋</button>
@@ -674,36 +811,67 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
   </div>
   <div id="stage">
     <div id="sizer">
+      <div id="fold-shadow"></div>
+      <div id="fold-model">
+      <div id="fold-hinge-spine"><div class="spine-face" data-spine="front"></div><div class="spine-face" data-spine="back"></div><div class="spine-face" data-spine="l"></div><div class="spine-face" data-spine="r"></div><div class="spine-face" data-spine="t"></div><div class="spine-face" data-spine="b"></div></div>
+      <div id="fold-left">
+        <div class="fold-face fold-shell" id="fold-left-shell"></div>
+        <div class="fold-screen" id="fold-left-screen">
+          <div class="fold-shade" id="fold-left-shade"></div>
+          <div class="fold-off" id="fold-left-off"></div>
+        </div>
+        <div class="fold-cam" id="fold-left-cam" style="display:none"></div>
+        <div class="fold-face fold-backface" id="fold-left-back">
+          <div class="fold-screen" id="fold-sub-screen">
+            <div class="fold-shade" id="fold-sub-shade"></div>
+            <div class="fold-off" id="fold-sub-off"></div>
+          </div>
+          <div class="fold-cam" id="fold-sub-cam" style="display:none"></div>
+        </div>
+        <div class="fold-edge" data-edge="l"></div><div class="fold-edge" data-edge="r"></div>
+        <div class="fold-edge fold-edge-h" data-edge="t"></div><div class="fold-edge fold-edge-h" data-edge="b"></div>
+        <div class="fold-rail" id="fold-left-rail"></div>
+      </div>
       <div id="device">
         <button class="side-btn" id="side-action" title="アクション" aria-label="アクション"></button>
         <button class="side-btn" id="side-vol-up" title="音量＋" aria-label="音量＋"></button>
         <button class="side-btn" id="side-vol-down" title="音量−" aria-label="音量−"></button>
-        <button class="side-btn" id="side-power" title="電源（長押し）" aria-label="電源"></button>
+        <button class="side-btn" id="side-power" title="電源（長押し／10秒長押しで強制シャットダウン）" aria-label="電源"></button>
         <div id="frame-body"></div>
         <div id="screen">
-          <iframe id="os-frame" title="PaaOS" allow="autoplay; fullscreen; clipboard-read; clipboard-write"></iframe>
-          <div id="uefi"></div>
-          <div id="boot-splash">
-            <img id="boot-gif" alt="" hidden>
-            <div class="logo" id="boot-logo">PaaOS</div>
-            <div id="boot-bar"><i></i></div>
-            <div class="boot-sub" id="boot-sub">起動しています…</div>
-          </div>
-          <div id="shutdown-splash"><img id="shutdown-img" alt="" hidden></div>
-          <div id="brightness-layer"></div>
-          <div id="fold-hinge"></div>
-          <div id="camera"></div>
-          <div id="glass"></div>
-          <div id="screen-off" class="on"></div>
+          <div class="fold-shade" id="fold-right-shade"></div>
         </div>
         <div id="frame-edge"></div>
+        <div class="fold-face fold-backface" id="fold-right-back" style="display:none"></div>
+        <div class="fold-edge" data-redge="l" style="display:none"></div><div class="fold-edge" data-redge="r" style="display:none"></div>
+        <div class="fold-edge fold-edge-h" data-redge="t" style="display:none"></div><div class="fold-edge fold-edge-h" data-redge="b" style="display:none"></div>
+        <div class="fold-rail" id="fold-right-rail" style="display:none"></div>
+      </div>
+      <div id="guest-layer">
+        <iframe id="os-frame" title="PaaOS" allow="autoplay; fullscreen; clipboard-read; clipboard-write"></iframe>
+        <div id="uefi"></div>
+        <div id="boot-splash">
+          <img id="boot-gif" alt="" hidden>
+          <div class="logo" id="boot-logo">PaaOS</div>
+          <div id="boot-bar"><i></i></div>
+          <div class="boot-sub" id="boot-sub">起動しています…</div>
+        </div>
+        <div id="shutdown-splash"><img id="shutdown-img" alt="" hidden></div>
+        <div id="brightness-layer"></div>
+        <div id="glass"></div>
+        <div id="screen-off" class="on"></div>
+        <div id="fold-crease"></div>
+        <div id="fold-touch"></div>
+        <div id="camera"></div>
+      </div>
       </div>
     </div>
     <div id="power-hint">電源ボタン<b>長押し</b>で起動</div>
+    <div id="hold-indicator"><span id="hold-indicator-text">電源長押し中…</span><div class="bar"><i id="hold-indicator-bar"></i></div></div>
   </div>
 </main>
 <nav id="rail" aria-label="エミュレーター操作">
-  <button id="rail-power" title="電源（長押しでON/OFF・単押しでスリープ）">⏻</button>
+  <button id="rail-power" title="電源（長押しでON/OFF・単押しでスリープ・10秒長押しで強制シャットダウン）">⏻</button>
   <button id="rail-vol-up" title="音量＋">🔊</button>
   <button id="rail-vol-down" title="音量−">🔉</button>
   <div class="sep"></div>
@@ -735,7 +903,12 @@ const PRESETS=[
  dev('high-phone','ハイエンドスマホ','Paa','phone',440,956,{dpr:3,dpi:480,refreshRate:120,radius:52,bezel:10,camera:'punch',dpi:420,safe:{top:0,right:0,bottom:0,left:0},cpu:'Paa Silicon X1',cores:8,clock:3.4,gpu:'Paa GPU X',ramGB:12,storageGB:256,batteryMah:5400,network:'5G / Wi-Fi 7'}),
  dev('high-tablet','ハイエンドタブレット','Paa','tablet',820,1180,{dpr:2,refreshRate:120,radius:30,bezel:12,camera:'none',dpi:264,safe:{top:0,right:0,bottom:0,left:0},cpu:'Paa Silicon X1',cores:10,clock:3.4,gpu:'Paa GPU X',ramGB:16,storageGB:512,batteryMah:10000,network:'5G / Wi-Fi 7'}),
 ];
-const DEFAULT_CUSTOM=Object.assign({},PRESETS[1],{id:'custom',name:'カスタム機種',foldState:'open'});
+const DEFAULT_FOLD_DISPLAYS={
+ main:{width:768,height:882,dpi:420,refreshRate:120,radius:28,bezel:10,camera:'punch',cameraPos:'center',cameraSize:20,cameraOffset:12,cameraX:0},
+ sub:{width:384,height:882,dpi:420,refreshRate:120,radius:36,bezel:10,camera:'punch',cameraPos:'center',cameraSize:16,cameraOffset:12,cameraX:0}};
+const DEFAULT_BUTTONS={power:{show:true,side:'right',pos:36,len:112},volup:{show:true,side:'right',pos:13,len:72},
+ voldown:{show:true,side:'right',pos:24,len:72},action:{show:true,side:'left',pos:58,len:64}};
+const DEFAULT_CUSTOM=Object.assign({},PRESETS[1],{id:'custom',name:'カスタム機種',foldState:'open',foldDisplays:structuredClone(DEFAULT_FOLD_DISPLAYS),thickness:18,hingeGap:6,bezelTop:11,bezelBottom:11,buttons:structuredClone(DEFAULT_BUTTONS)});
 function defaultConfig(){return{
  version:1,deviceId:'mid-phone',custom:structuredClone(DEFAULT_CUSTOM),zoom:'fit',
  os:{kind:'none',name:'',version:'',provider:'PaaPaaSeizin',build:'',url:'',filename:'',savedAt:0,deliveryMode:'model'},
@@ -749,6 +922,12 @@ function normalizeCfg(c){c=Object.assign(defaultConfig(),c||{});
  c.settings=Object.assign(defaultConfig().settings,c.settings);c.os=Object.assign(defaultConfig().os,c.os);
  c.bootGif=Object.assign(defaultConfig().bootGif,c.bootGif);c.custom=Object.assign(structuredClone(DEFAULT_CUSTOM),c.custom);
  c.custom.cameraX=clamp(c.custom.cameraX==null?0:c.custom.cameraX,-160,160);
+ c.custom.foldDisplays={main:Object.assign({},DEFAULT_FOLD_DISPLAYS.main,(c.custom.foldDisplays||{}).main),
+  sub:Object.assign({},DEFAULT_FOLD_DISPLAYS.sub,(c.custom.foldDisplays||{}).sub)};
+ ['main','sub'].forEach(k=>{c.custom.foldDisplays[k].cameraX=clamp(c.custom.foldDisplays[k].cameraX==null?0:c.custom.foldDisplays[k].cameraX,-160,160);});
+ c.custom.buttons=Object.assign(structuredClone(DEFAULT_BUTTONS),c.custom.buttons||{});
+ c.custom.thickness=clamp(c.custom.thickness==null?18:c.custom.thickness,4,44);
+ c.custom.hingeGap=clamp(c.custom.hingeGap==null?6:c.custom.hingeGap,0,28);
  return c;}
 let store={machines:[],activeId:''};
 try{const raw=localStorage.getItem('paaemu-store-v1');
@@ -771,12 +950,29 @@ function osKey(){return 'osBlob:'+machine.id;}
 function hostKey(){return 'hostHandle:'+machine.id;}
 function device(){return cfg.deviceId==='custom'?cfg.custom:(PRESETS.find(d=>d.id===cfg.deviceId)||PRESETS[1]);}
 function foldPosture(angle){return angle<30?'closed':angle<=150?'half':'open';}
-function orientedDevice(){const d=structuredClone(device());const rot=((cfg.settings.rotation||0)%360+360)%360;d.rotation=rot;
+/* 表示先は1つ。切替はヒステリシス付き（開く時は65°でメイン、閉じる時は55°でサブ。
+   ちょっと開いた45°から切替フェードが始まり、60°で最大になるのに合わせる） */
+let foldActiveDisplay=null;
+function foldActiveFor(angle){
+ if(angle>=65)foldActiveDisplay='main';
+ else if(angle<=55)foldActiveDisplay='sub';
+ else if(!foldActiveDisplay)foldActiveDisplay=angle<60?'sub':'main';
+ return foldActiveDisplay;
+}
+function orientedDevice(angleOverride){const d=structuredClone(device());const rot=((cfg.settings.rotation||0)%360+360)%360;d.rotation=rot;
+ d.thickness=clamp(d.thickness==null?18:d.thickness,4,44);d.hingeGap=clamp(d.hingeGap==null?6:d.hingeGap,0,28);
  if(d.type==='fold'){
-  const angle=clamp(cfg.settings.hingeAngle==null?180:cfg.settings.hingeAngle,0,180);
+  const angle=clamp(angleOverride==null?(cfg.settings.hingeAngle==null?180:cfg.settings.hingeAngle):angleOverride,0,180);
   d.hingeAngle=angle;d.posture=foldPosture(angle);d.foldState=d.posture==='closed'?'closed':'open';
-  d.innerWidth=d.width;
-  if(d.posture==='closed')d.width=Math.max(300,Math.round(d.width*0.448));
+  const fd=d.foldDisplays||DEFAULT_FOLD_DISPLAYS;
+  d.foldDisplays=structuredClone(fd);
+  d.activeDisplay=foldActiveFor(angle); /* OSは1つ。閉〜半開き途中はサブ、開いたらメインへ表示先切替 */
+  const act=fd[d.activeDisplay];
+  d.innerWidth=fd.main.width;d.coverWidth=fd.sub.width;
+  Object.assign(d,{width:act.width,height:act.height,dpi:act.dpi,refreshRate:act.refreshRate,
+   radius:act.radius,bezel:act.bezel,camera:act.camera,cameraPos:act.cameraPos,
+   cameraSize:act.cameraSize,cameraOffset:act.cameraOffset,cameraX:act.cameraX,
+   bezelTop:act.bezelTop==null?act.bezel:act.bezelTop,bezelBottom:act.bezelBottom==null?act.bezel:act.bezelBottom});
  }
  d.orientation=(rot===90||rot===270)?'landscape':'portrait';
  if(d.orientation==='landscape'&&d.height>d.width){[d.width,d.height]=[d.height,d.width];
@@ -958,9 +1154,9 @@ function validRpcPath(p){
  if(p.startsWith('/')||p.includes('\\')||p.includes('\n'))return false;
  return p.split('/').every(seg=>seg!==''&&seg!=='.'&&seg!=='..');
 }
-async function handleRpc(msg){
- if(!validRpcPath(msg.path||'')){sendToOS({type:'rpc-result',id:msg.id,ok:false,error:'不正なパス: '+msg.path,errorName:'TypeMismatchError'});return;}
- const reply=(ok,value,err)=>sendToOS({type:'rpc-result',id:msg.id,ok,value,error:err?String(err.message||err):undefined,errorName:err&&err.name});
+async function handleRpc(msg,sourceFrame){
+ if(!validRpcPath(msg.path||'')){sendToOS({type:'rpc-result',id:msg.id,ok:false,error:'不正なパス: '+msg.path,errorName:'TypeMismatchError'},sourceFrame);return;}
+ const reply=(ok,value,err)=>sendToOS({type:'rpc-result',id:msg.id,ok,value,error:err?String(err.message||err):undefined,errorName:err&&err.name},sourceFrame);
  try{let v;
   /* 裏付けが仮想ディスクでも実フォルダでも、ゲストから見えるのは同じRPCストレージ */
   const disk=cfg.storage.mode==='host'?HostDisk:VDisk;
@@ -1089,20 +1285,339 @@ async function refreshOsStatus(){
 }
 
 /* ---------- DisplayController ---------- */
-function renderDevice(){
- const d=orientedDevice();const bezel=clamp(d.bezel,0,40);
- const fw=d.width+bezel*2,fh=d.height+bezel*2;
+let foldDisplayAngle=null;
+function foldGeom(d){
+ const fd=d.foldDisplays||DEFAULT_FOLD_DISPLAYS,main=fd.main,sub=fd.sub;
+ const depth=clamp(d.thickness==null?18:d.thickness,4,44);
+ const gap=clamp(d.hingeGap==null?6:d.hingeGap,0,28);
+ const mainTop=clamp(main.bezelTop==null?main.bezel:main.bezelTop,0,90);
+ const mainBot=clamp(main.bezelBottom==null?main.bezel:main.bezelBottom,0,90);
+ const subTop=clamp(sub.bezelTop==null?sub.bezel:sub.bezelTop,0,90);
+ const subBot=clamp(sub.bezelBottom==null?sub.bezel:sub.bezelBottom,0,90);
+ const panelW=Math.max(main.width/2+main.bezel,sub.width+sub.bezel*2-main.bezel)-gap/2; /* ヒンジ幅分パネルを狭め、左右の画面穴と単一ゲストが一致するようにする */
+ const panelH=Math.max(main.height+mainTop+mainBot,sub.height+subTop+subBot);
+ return {fd,main,sub,depth,gap,mainTop,mainBot,subTop,subBot,panelW,panelH,
+  totalW:panelW*2+gap,halfW:main.width/2};
+}
+function layoutPanelEdges(root,attr,panelW,panelH,depth,radiusOuter,radiusHinge){
+ /* 側面は角丸Rに沿わせる。直線部だけにし、端は丸める（全高の板だと
+    角から突き出してRに沿っていない見た目になる） */
+ const fz=depth/2,rO=radiusOuter==null?28:radiusOuter,rH=radiusHinge==null?8:radiusHinge;
+ const outerLeft=attr==='edge'; /* 左パネルの外側は左辺、右パネルの外側は右辺 */
+ root.querySelectorAll('[data-'+attr+']').forEach(e=>{
+  const k=e.dataset[attr];e.style.display='block';
+  const rSide=(k==='l')===outerLeft?rO:rH;
+  if(k==='r'||k==='l'){
+   const inset=Math.min(rSide*0.78,panelH/2-10);
+   e.style.top=inset+'px';e.style.width=depth+'px';e.style.height=(panelH-inset*2)+'px';
+   e.style.borderRadius=(depth/2)+'px';
+   if(k==='r'){e.style.left=panelW+'px';e.style.transformOrigin='0 50%';
+    e.style.transform='translateZ('+fz+'px) rotateY(90deg)';}
+   else{e.style.left=(-depth)+'px';e.style.transformOrigin='100% 50%';
+    e.style.transform='translateZ('+fz+'px) rotateY(-90deg)';}
+  }else{
+   const insetL=Math.min((outerLeft?rO:rH)*0.78,panelW/2-10);
+   const insetR=Math.min((outerLeft?rH:rO)*0.78,panelW/2-10);
+   e.style.left=insetL+'px';e.style.width=(panelW-insetL-insetR)+'px';e.style.height=depth+'px';
+   e.style.borderRadius=(depth/2)+'px';
+   if(k==='t'){e.style.top=(-depth)+'px';e.style.transformOrigin='50% 100%';
+    e.style.transform='translateZ('+fz+'px) rotateX(90deg)';}
+   else{e.style.top=panelH+'px';e.style.transformOrigin='50% 0';
+    e.style.transform='translateZ('+fz+'px) rotateX(-90deg)';}
+  }
+ });
+}
+function buildFoldWall(parent,panelW,panelH,depth,rL,rR,hingeSide){
+ /* 筐体側面を角丸矩形の周に沿った分割壁で作る。各区間は前面(z=+depth/2)と
+    背面(z=-depth/2)を結ぶ実寸の面で、角丸R・厚み・上下端まで筐体と一致する。
+    板1枚+borderRadiusだと円柱状に離れ、角で尖りが出るため使わない。 */
+ const key=[panelW,panelH,depth,rL,rR,hingeSide||''].map(v=>String(Math.round(Number(v)*10)||v)).join('|');
+ let wall=parent.querySelector(':scope > .fold-wall');
+ if(!wall){wall=document.createElement('div');wall.className='fold-wall';parent.appendChild(wall);}
+ if(wall.dataset.key===key)return;
+ wall.dataset.key=key;wall.innerHTML='';
+ const pts=[];
+ const arc=(cx,cy,r,a0,a1)=>{const n=Math.max(3,Math.round(r/4));
+  for(let i=0;i<=n;i++){const a=(a0+(a1-a0)*i/n)*Math.PI/180;
+   pts.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]);}};
+ /* 時計回り: 上辺→右上角→右辺→右下角→下辺→左下角→左辺→左上角 */
+ pts.push([rL,0],[panelW-rR,0]);arc(panelW-rR,rR,rR,-90,0);
+ pts.push([panelW,panelH-rR]);arc(panelW-rR,panelH-rR,rR,0,90);
+ pts.push([rL,panelH]);arc(rL,panelH-rL,rL,90,180);
+ pts.push([0,rL]);arc(rL,rL,rL,180,270);
+ const frag=document.createDocumentFragment();
+ for(let i=0;i<pts.length;i++){
+  const [x1,y1]=pts[i],[x2,y2]=pts[(i+1)%pts.length];
+  const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy);
+  if(len<0.4)continue;
+  /* ヒンジ辺（左パネル右辺/右パネル左辺）の壁は画面へ被さる板になるため作らない */
+  if(hingeSide==='right'&&x1>panelW-1&&x2>panelW-1)continue;
+  if(hingeSide==='left'&&x1<1&&x2<1)continue;
+  const theta=Math.atan2(dy,dx)*180/Math.PI;
+  /* 外向き法線（時計回り周の右側）と光（左上・手前）で陰影を決める */
+  const nx=dy/len,ny=-dx/len;
+  const lit=0.5+0.5*(nx*-0.55+ny*-0.35);
+  const L=5+lit*5; /* 筐体色#1c1c1fと連続する明るさ。灰色の帯にしない */
+  const seg=document.createElement('i');
+  seg.style.width=(len+0.6)+'px';seg.style.height=depth+'px';
+  seg.style.marginLeft=(-(len+0.6)/2)+'px';seg.style.marginTop=(-depth/2)+'px';
+  seg.style.background='linear-gradient(180deg,hsl(240 6% '+(L*0.7).toFixed(1)+'%),hsl(240 5% '+L.toFixed(1)+'%) 72%,hsl(240 6% '+(L*1.15).toFixed(1)+'%))';
+  seg.style.boxShadow='inset 0 1px 0 rgba(255,255,255,.05)';
+  seg.style.transform='translate3d('+((x1+x2)/2)+'px,'+((y1+y2)/2)+'px,0) rotateZ('+theta+'deg) rotateX(90deg)';
+  frag.appendChild(seg);
+ }
+ wall.appendChild(frag);
+}
+function camShape(el,disp){
+ const size=clamp(disp.cameraSize||20,8,60);
+ let w=size,h=size,top=clamp(disp.cameraOffset==null?12:disp.cameraOffset,0,60);
+ el.style.clipPath='none';el.style.borderRadius='50%';
+ if(disp.camera==='teardrop'){w=Math.round(size*1.6);h=Math.round(size*1.35);top=0;
+  el.style.borderRadius='0';
+  el.style.clipPath='path("M0 0 H'+w+' C'+w+' '+Math.round(h*.55)+' '+Math.round(w*.78)+' '+h+' '+Math.round(w/2)+' '+h+' C'+Math.round(w*.22)+' '+h+' 0 '+Math.round(h*.55)+' 0 0 Z")';}
+ else if(disp.camera==='island'){w=Math.round(size*6.1);h=Math.round(size*1.7);el.style.borderRadius='99px';}
+ else if(disp.camera==='notch'){w=Math.round(size*8.4);h=Math.round(size*1.4);top=0;el.style.borderRadius='0 0 20px 20px';}
+ else if(disp.camera==='bezel'){top=null;}
+ return {w,h,top};
+}
+function placeFoldCam(el,disp,baseX,baseY,dispW,bezelTop,frontZ){
+ if(!el)return;
+ if(disp.camera==='none'){el.style.display='none';return;}
+ const s=camShape(el,disp);
+ const frac=disp.cameraPos==='left'?0.14:disp.cameraPos==='right'?0.86:0.5;
+ const cx=baseX+dispW*frac+clamp(disp.cameraX==null?0:disp.cameraX,-160,160);
+ el.style.display='block';el.style.width=s.w+'px';el.style.height=s.h+'px';
+ el.style.left=(cx-s.w/2)+'px';
+ el.style.top=(s.top==null?baseY-bezelTop/2-s.h/2:baseY+s.top)+'px';
+ el.style.transform='translateZ('+(frontZ+1)+'px)';
+}
+function foldPose(angle){
+ /* 参考サイトの姿勢: カメラは固定で、開閉するのはヒンジだけ。
+    unfold姿勢 rotation=[0.12,-0.32,0.10]rad をCSS座標へ写すと
+    yaw=-18°/pitch=-7°/roll=-6°。閉じた時と開ききった時は正面で使うため、
+    姿勢の効き具合だけを角度で滑らかに出し入れする。 */
+ const sm=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+ const f=angle<85?sm((angle-35)/50):angle>150?1-sm((angle-150)/30):1;
+ return {yaw:-15*f,pitch:-3.5*f,roll:0,f}; /* rollは開閉中に端末が斜めになるため使わない */
+}
+function foldYaw(angle){return foldPose(angle).yaw;}
+function foldCenterCorrection(g,angle,yawDeg,pitchDeg){
+ /* 両パネルの四隅（前面/背面）をモデル変換で投影し、外接矩形の中心ずれを返す。
+    開閉中に筐体の位置・厚みがずれて見えるのを防ぐ。 */
+ const leftRot=(180-angle)*Math.PI/180,yaw=yawDeg*Math.PI/180,pitch=pitchDeg*Math.PI/180;
+ const fz=g.depth/2,midpoint=(g.panelW/2)*(1-Math.cos(leftRot));
+ const pts=[];
+ const push=(x,y,z)=>{ /* rotateY(yaw) -> rotateX(pitch) の順で投影（CSSと同じ順序） */
+  let X=x*Math.cos(yaw)+z*Math.sin(yaw),Z=-x*Math.sin(yaw)+z*Math.cos(yaw);
+  let Y=y*Math.cos(pitch)-Z*Math.sin(pitch);Z=y*Math.sin(pitch)+Z*Math.cos(pitch);
+  const persp=5600/Math.max(900,5600-Z);pts.push([X*persp,Y*persp]);};
+ const cx=g.totalW/2,cy=g.panelH/2;
+ /* 右パネル: x=cx+gap/2 .. cx+gap/2+panelW（モデル中心基準） */
+ [g.gap/2,g.gap/2+g.panelW].forEach(dx=>[-cy,cy].forEach(dy=>[-fz,fz].forEach(dz=>push(dx,dy,dz))));
+ /* 左パネル: ヒンジ軸(x=0,z=fz+2)まわりにleftRot回転。軸基準の相対座標で四隅を置く */
+ [-g.gap/2-g.panelW,-g.gap/2].forEach(dx=>[-cy,cy].forEach(dy=>[-fz,fz].forEach(dz=>{
+  const rx=dx,rz=dz-(fz+2);
+  const X=rx*Math.cos(leftRot)+rz*Math.sin(leftRot);
+  const Z=-rx*Math.sin(leftRot)+rz*Math.cos(leftRot)+(fz+2);
+  push(X-midpoint*0,dy,Z);})));
+ let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+ pts.forEach(([x,y])=>{minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);});
+ /* 現在のtranslateX(-midpoint)を前提に、中心が0へ来る追加補正を返す */
+ return {x:-(minX+maxX)/2,y:-(minY+maxY)/2,w:maxX-minX,h:maxY-minY};
+}
+function layoutHingeSpine(g,leftRot){
+ /* ヒンジ背骨: 隙間を埋めて両パネルを物理的に接続して見せる箱。
+    左パネルの半分の角度で回り、どの角度でも隙間が開かない。 */
+ const spine=$('fold-hinge-spine');if(!spine)return;
+ const w=g.gap,dep=Math.max(4,g.depth-6),fz=dep/2;
+ if(w<2){spine.style.display='none';return;}
+ spine.style.display='block';
+ spine.style.left=(g.totalW/2-w/2)+'px';spine.style.top='20px';
+ spine.style.width=w+'px';spine.style.height=(g.panelH-40)+'px';
+ spine.style.transform='rotateY('+(leftRot/2)+'deg)';
+ spine.querySelectorAll('[data-spine]').forEach(e=>{
+  const k=e.dataset.spine;e.style.left='0';e.style.top='0';e.style.width=w+'px';e.style.height=(g.panelH-40)+'px';
+  if(k==='front'){e.style.transform='translateZ('+fz+'px)';e.style.borderRadius='4px';}
+  else if(k==='back'){e.style.transform='rotateY(180deg) translateZ('+fz+'px)';e.style.borderRadius='4px';}
+  else if(k==='r'){e.style.left=w+'px';e.style.width=dep+'px';e.style.transformOrigin='0 50%';e.style.transform='translateZ('+fz+'px) rotateY(90deg)';}
+  else if(k==='l'){e.style.left=(-dep)+'px';e.style.width=dep+'px';e.style.transformOrigin='100% 50%';e.style.transform='translateZ('+fz+'px) rotateY(-90deg)';}
+  else if(k==='t'){e.style.top=(-dep)+'px';e.style.height=dep+'px';e.style.transformOrigin='50% 100%';e.style.transform='translateZ('+fz+'px) rotateX(90deg)';}
+  else{e.style.top=(g.panelH-40)+'px';e.style.height=dep+'px';e.style.transformOrigin='50% 0';e.style.transform='translateZ('+fz+'px) rotateX(-90deg)';}
+ });
+}
+function applyFoldDisplayPower(d){
+ /* 使用中画面だけ点灯する。閉=サブのみ、半開き/開=メインのみ。
+    電源OFF/スリープは全画面黒。3画面同時表示を防ぐ。 */
+ const off=Power.state==='off'||Power.sleeping;
+ const subActive=d&&d.type==='fold'&&d.activeDisplay==='sub';
+ const mainOff=off||subActive,subOff=off||!subActive;
+ /* 黒画面は単一ゲスト層だけ。非表示側のガラスは黒いまま */
+ $('screen-off').classList.toggle('on',off);
+ const lo=$('fold-left-off');if(lo)lo.classList.toggle('on',mainOff);
+ const so=$('fold-sub-off');if(so)so.classList.toggle('on',subOff);
+}
+function renderDevice(angleOverride){
+ const d=orientedDevice(angleOverride);const bezel=clamp(d.bezel,0,40);
+ const bezelTop=clamp(d.bezelTop==null?bezel:d.bezelTop,0,90);
+ const bezelBottom=clamp(d.bezelBottom==null?bezel:d.bezelBottom,0,90);
+ const rot=d.rotation||0;
+ const isFold3d=d.type==='fold'&&(rot===0||rot===180);
  const stage=$('stage');const availW=Math.max(220,stage.clientWidth-44),availH=Math.max(220,stage.clientHeight-64);
+ const sizer=$('sizer'),model=$('fold-model'),el=$('device'),screen=$('screen'),left=$('fold-left');
+ el.classList.toggle('fold-3d',isFold3d);model.classList.toggle('fold-3d',isFold3d);
+ if(isFold3d){
+  const g=foldGeom(d),main=g.main,sub=g.sub,depth=g.depth,fz=depth/2;
+  if(foldDisplayAngle==null)foldDisplayAngle=d.hingeAngle;
+  const angle=clamp(angleOverride==null?foldDisplayAngle:angleOverride,0,180);
+  const leftRot=180-angle; /* サイトと同じ: 左パネル rotateY(π-θ) */
+  left.style.visibility='visible';
+  const leftRotRad=leftRot*Math.PI/180;
+  /* スケールは角度で変えない。bbox依存だと開閉中に大きさと縦位置が
+     小刻みに上下する。全開サイズ基準で固定する */
+  const fitScale=cfg.zoom==='fit'?Math.min(availW/(g.totalW*1.04),availH/(g.panelH*1.14),1.6):Number(cfg.zoom)||1;
+  const scale=fitScale;
+  sizer.style.transition='none';
+  sizer.style.width=(g.totalW*scale)+'px';sizer.style.height=(g.panelH*scale)+'px';
+  model.style.width=g.totalW+'px';model.style.height=g.panelH+'px';
+  model.style.marginLeft=(-g.totalW/2)+'px';model.style.marginTop=(-g.panelH/2)+'px';
+  /* 姿勢: 開き具合でカメラ側の傾きを連続補間（θ=0/180で正面、途中はサイトの構図） */
+  const mid=Math.sin(Math.PI*(180-angle)/180);
+  /* 正面維持: カメラが使用中画面を追う。開き始めはサブ画面が正面を維持し
+     （yaw=角度でサブ面が正面）、開くにつれてメイン画面正面へ移る。
+     以前は符号が逆で、開くほど面が横を向いていた。rollは位置ずれの元なので使わない。 */
+  const pose=foldPose(angle),yaw=pose.yaw,pitch=pose.pitch,roll=pose.roll;
+  const midpoint=(g.panelW/2)*(1-Math.cos(leftRotRad)); /* サイトのシルエット中心補正 */
+  /* 投影した両パネルの外接矩形中心が常にモデル中心へ来るよう補正する（位置ずれ防止） */
+  /* 参考実装と同じシルエット中心補正: 姿勢回転の前にモデル局所座標で
+     -midpoint ずらす。外接矩形依存の補正は開閉中の上下動の原因なので使わない。 */
+  model.style.transform='scale('+fitScale+') rotateX('+pitch+'deg) rotateY('+yaw+'deg) rotateZ('+(roll+(rot===180?180:0))+'deg) translateX('+(-midpoint)+'px)';
+  const shadow=$('fold-shadow');shadow.style.display='block';
+  shadow.style.width=((g.panelW*(1+Math.abs(Math.cos(leftRotRad)))+depth)*scale)+'px';
+  layoutHingeSpine(g,leftRot);
+  /* 右パネル（固定） */
+  el.style.left=(g.totalW/2+g.gap/2)+'px';el.style.top='0';
+  el.style.width=g.panelW+'px';el.style.height=g.panelH+'px';el.style.transform='none';
+  el.style.setProperty('--frame-radius',(main.radius+main.bezel)+'px');
+  el.style.setProperty('--screen-radius',main.radius+'px');
+  const fb=$('frame-body');
+  fb.style.left='0';fb.style.width='';fb.style.clipPath='none';
+  fb.style.borderRadius='8px '+(main.radius+main.bezel)+'px '+(main.radius+main.bezel)+'px 8px';
+  fb.style.transform='translateZ('+fz+'px)';
+  const mainY=(g.panelH-(main.height+g.mainTop+g.mainBot))/2+g.mainTop;
+  screen.style.left=(g.panelW-main.bezel-g.halfW)+'px';screen.style.top=mainY+'px';
+  screen.style.width=g.halfW+'px';screen.style.height=main.height+'px';
+  screen.style.borderRadius='2px '+main.radius+'px '+main.radius+'px 2px';
+  screen.style.clipPath='none';screen.style.transform='translateZ('+(fz+0.5)+'px)';
+  /* メイン画面は割らない。単一ゲスト層を1枚の平面として置く（layoutGuest） */
+  $('frame-edge').style.clipPath='none';
+  $('frame-edge').style.borderRadius=fb.style.borderRadius;
+  $('frame-edge').style.transform='translateZ('+(fz+1)+'px)';
+  $('fold-right-shade').style.opacity='0'; /* 参考実装の画面は角度で暗くならない */
+  const rback=$('fold-right-back');rback.style.display='block';
+  /* 背面は裏返し表示になるため角丸の左右を反転して、外側が大きくヒンジ側が小さく見えるようにする */
+  rback.style.borderRadius=(main.radius+main.bezel)+'px 8px 8px '+(main.radius+main.bezel)+'px';
+  rback.style.transform='rotateY(180deg) translateZ('+fz+'px)';
+  el.querySelectorAll('[data-redge]').forEach(e=>e.style.display='none');buildFoldWall(el,g.panelW,g.panelH,depth,8,main.radius+main.bezel,'left');
+  const rrail=$('fold-right-rail');rrail.style.display='none';
+  rrail.style.left='-2px';rrail.style.width='4px';rrail.style.transform='translateZ(0)';
+  /* 左パネル（ヒンジ軸で回転） */
+  left.style.display='block';
+  left.style.left=(g.totalW/2-g.gap/2-g.panelW)+'px';
+  left.style.width=g.panelW+'px';left.style.height=g.panelH+'px';
+  left.style.transformOrigin=(g.panelW+g.gap/2)+'px 50%';
+  /* ヒンジ軸は内側ガラスの少し上（サイトと同じ） */
+  left.style.transform='translateZ('+(fz+2)+'px) rotateY('+leftRot+'deg) translateZ('+(-(fz+2))+'px)';
+  const lshell=$('fold-left-shell');
+  lshell.style.borderRadius=(main.radius+main.bezel)+'px 8px 8px '+(main.radius+main.bezel)+'px';
+  lshell.style.transform='translateZ('+fz+'px)';
+  /* メイン表示中、左筐体はベゼル枠だけにする。単一ゲスト層は右パネル平面に
+     置き、左半分を曲げてこの枠の内側へ見せる。筐体全体が手前に来て
+     画面を覆ったり、画面が筐体の前に浮いて覆ったりしないため。 */
+  if(d.activeDisplay==='main'){
+   const R=main.radius+main.bezel,W=g.panelW,H=g.panelH;
+   const ix=main.bezel-1,iy=mainY-1,iw=g.halfW+2,ih=main.height+2;
+   const arcPts=(cx,cy,r,a0,a1)=>{const pts=[];for(let i=0;i<=6;i++){const a=(a0+(a1-a0)*i/6)*Math.PI/180;
+     pts.push((cx+r*Math.cos(a)).toFixed(1)+'px '+(cy+r*Math.sin(a)).toFixed(1)+'px');}return pts.join(',');};
+   /* 外周は角丸の弧でなぞる（直線で結ぶと角が欠ける）。
+      穴への橋渡し線は往復させて相殺する。片道だけだと閉じる線が
+      左端を斜めに横切り、画面の上に太い帯として残る（左端の帯の真因） */
+   lshell.style.clipPath='polygon(evenodd,'
+    +arcPts(R,R,R,-90,-180)+','+arcPts(R,H-R,R,180,90)+','+(W-8)+'px '+H+'px,'
+    +arcPts(W-8,H-8,8,90,0)+','+arcPts(W-8,8,8,0,-90)+','+R+'px 0px,'
+    +ix+'px '+iy+'px,'+(ix+iw)+'px '+iy+'px,'+(ix+iw)+'px '+(iy+ih)+'px,'+ix+'px '+(iy+ih)+'px,'
+    +ix+'px '+iy+'px)';
+  }else lshell.style.clipPath='none';
+  const lscreen=$('fold-left-screen');
+  lscreen.style.left=main.bezel+'px';lscreen.style.top=mainY+'px';
+  lscreen.style.width=g.halfW+'px';lscreen.style.height=main.height+'px';
+  lscreen.style.borderRadius=main.radius+'px 2px 2px '+main.radius+'px';
+  lscreen.style.transform='translateZ('+(fz+0.5)+'px)';
+  lscreen.style.display=d.activeDisplay==='main'?'none':'block';
+  $('fold-left-shade').style.opacity='0';
+  /* サブ画面は左パネル背面（閉じた時に正面を向く） */
+  const lback=$('fold-left-back');
+  /* サブ画面側の筐体: 裏返し表示で角丸が左右逆になっていた。反転して
+     閉じた時にヒンジ側（左）が小さく、外側（右）が大きく見えるようにする */
+  lback.style.borderRadius='8px '+(main.radius+main.bezel)+'px '+(main.radius+main.bezel)+'px 8px';
+  lback.style.transform='rotateY(180deg) translateZ('+fz+'px)';
+  const subX=(g.panelW-sub.width)/2,subY=(g.panelH-sub.height)/2;
+  const sscreen=$('fold-sub-screen');
+  sscreen.style.left=subX+'px';sscreen.style.top=subY+'px';
+  sscreen.style.width=sub.width+'px';sscreen.style.height=sub.height+'px';
+  sscreen.style.borderRadius='8px '+sub.radius+'px '+sub.radius+'px 8px';
+  sscreen.style.transform='translateZ(0.5px)';
+  $('fold-sub-shade').style.opacity='0';
+  left.querySelectorAll('[data-edge]').forEach(e=>e.style.display='none');buildFoldWall(left,g.panelW,g.panelH,depth,main.radius+main.bezel,8,'right');
+  const lrail=$('fold-left-rail');lrail.style.display='none';
+  lrail.style.left=(g.panelW-2)+'px';lrail.style.width='4px';lrail.style.transform='translateZ(0)';
+  /* カメラは使用中画面のものだけ、ゲスト層ローカル座標で出す */
+  $('fold-left-cam').style.display='none';$('fold-sub-cam').style.display='none';
+  const actDisp=d.activeDisplay==='sub'?sub:main;
+  placeFoldCam($('camera'),actDisp,0,0,actDisp.width,d.activeDisplay==='sub'?g.subTop:g.mainTop,0);
+  layoutGuest(d,g,angle,mainY,subX,subY,fitScale);
+  /* 物理ボタン: 右パネル側面（厚みの面）に付く。アクションは左パネル外側 */
+  layoutFoldButtons(d,g,angle);
+  applyFoldDisplayPower(d);
+  $('btn-rotate').textContent='回転 '+rot+'°';
+  $('toolbar-title').textContent=d.name+' · '+d.width+'×'+d.height;
+  $('device-summary').textContent=d.maker+' / '+d.type+' / '+d.width+'×'+d.height+' @'+d.refreshRate+'Hz / '+d.cpu+' / RAM '+d.ramGB+'GB / '+d.storageGB+'GB';
+  applyBrightnessLayer();
+  return;
+ }
+ /* ===== 非折りたたみ（従来どおり） ===== */
+ left.style.display='none';$('fold-shadow').style.display='none';$('fold-hinge-spine').style.display='none';
+ $('fold-right-back').style.display='none';$('fold-right-rail').style.display='none';
+ el.querySelectorAll('[data-redge]').forEach(e=>e.style.display='none');
+ sizer.style.transition='';
+ const fw=d.width+bezel*2,fh=d.height+bezelTop+bezelBottom;
  let scale=cfg.zoom==='fit'?Math.min(availW/fw,availH/fh,1.6):Number(cfg.zoom)||1;
- const sizer=$('sizer');sizer.style.width=(fw*scale)+'px';sizer.style.height=(fh*scale)+'px';
- const el=$('device');el.style.width=fw+'px';el.style.height=fh+'px';el.style.transform='scale('+scale+')';
+ sizer.style.width=(fw*scale)+'px';sizer.style.height=(fh*scale)+'px';
+ model.style.width=fw+'px';model.style.height=fh+'px';
+ model.style.marginLeft=(-fw/2)+'px';model.style.marginTop=(-fh/2)+'px';
+ model.style.transform='scale('+scale+')';
+ el.style.left='0';el.style.top='0';
+ el.style.width=fw+'px';el.style.height=fh+'px';el.style.transform='none';
  el.style.setProperty('--frame-radius',(d.radius+bezel)+'px');
  el.style.setProperty('--screen-radius',d.radius+'px');
- const screen=$('screen');screen.style.left=bezel+'px';screen.style.top=bezel+'px';
+ const fb=$('frame-body');fb.style.left='0';fb.style.width='';fb.style.clipPath='none';
+ fb.style.borderRadius='';fb.style.transform='';
+ screen.style.left=bezel+'px';screen.style.top=bezelTop+'px';
  screen.style.width=d.width+'px';screen.style.height=d.height+'px';
+ screen.style.borderRadius='';screen.style.clipPath='none';screen.style.transform='';
+ const guest=$('guest-layer');guestDisplay=null;
+ guest.style.transition='none';guest.style.filter='';guest.style.clipPath='none';guest.style.opacity='';
+ $('fold-crease').style.display='none';$('fold-touch').style.display='none';
+ guest.style.width=d.width+'px';guest.style.height=d.height+'px';setGuestPad(0,d.height);
+ guest.style.borderRadius=d.radius+'px';
+ guest.style.transform='translate3d('+bezel+'px,'+bezelTop+'px,0.6px)';
+ const frame=$('os-frame');
+ frame.style.left='0';frame.style.width='100%';
+ $('frame-edge').style.clipPath='none';$('frame-edge').style.borderRadius='';$('frame-edge').style.transform='';
+ $('fold-right-shade').style.opacity='0';
  /* 物理ボタン: 見た目は7pxのバー、当たり判定は22px（押しやすさ優先） */
- const bw=22;const rot=d.rotation||0;
- const place=(id,side,pos,len)=>{const b=$(id);b.style.display='block';b.dataset.side=side;
+ const bw=22;
+ const place=(id,side,pos,len)=>{const b=$(id);if(b.parentElement!==el)el.appendChild(b);
+  b.style.display='block';b.dataset.side=side;b.style.transform='';b.classList.remove('fold-side-btn');
   if(side==='left'||side==='right'){b.style.width=bw+'px';b.style.height=len+'px';b.style.top=pos+'px';
    b.style.left=side==='left'?(-16)+'px':(fw-6)+'px';}
   else{b.style.height=bw+'px';b.style.width=len+'px';b.style.left=pos+'px';
@@ -1123,36 +1638,96 @@ function renderDevice(){
   place('side-vol-down','top',Math.round(fw*.58)+94,84);place('side-power','top',Math.round(fw*.58)+198,112);}
  else{place('side-action','top',Math.round(fw*.78),64);place('side-vol-up','bottom',Math.round(fw*.34),84);
   place('side-vol-down','bottom',Math.round(fw*.34)-94,84);place('side-power','bottom',Math.round(fw*.34)-198,112);}
+ if(cfg.deviceId==='custom'&&cfg.custom.buttons&&d.type!=='tv'&&d.type!=='desktop'&&d.type!=='watch'){
+  const map={power:'side-power',volup:'side-vol-up',voldown:'side-vol-down',action:'side-action'};
+  Object.keys(map).forEach(k=>{const b=cfg.custom.buttons[k];if(!b)return;
+   if(b.show===false){hideBtn(map[k]);return;}
+   const side=b.side||'right';
+   const along=(side==='left'||side==='right')?fh:fw;
+   place(map[k],side,Math.round(along*clamp(b.pos==null?16:b.pos,0,95)/100),clamp(b.len||84,24,220));});
+ }
  /* カメラ：#screen の内側座標で正確に中央。回転時は辺の中央へ回る */
  const cam=$('camera');cam.style.display=d.camera==='none'?'none':'block';
  const camPos=d.cameraPos||'center';
  const camFrac=camPos==='left'?0.14:camPos==='right'?0.86:0.5;const camX=clamp(d.cameraX==null?0:d.cameraX,-160,160);
  const camCenter=(w,h,edgeInset)=>{
-  cam.style.width=w+'px';cam.style.height=h+'px';
-  if(rot===0){cam.style.left=(d.width*camFrac-w/2+camX)+'px';cam.style.top=edgeInset+'px';cam.style.transform='';}
+  cam.style.width=w+'px';cam.style.height=h+'px';cam.style.transform='';
+  if(rot===0){cam.style.left=(d.width*camFrac-w/2+camX)+'px';cam.style.top=edgeInset+'px';}
   else if(rot===180){cam.style.left=(d.width*(1-camFrac)-w/2-camX)+'px';cam.style.top=(d.height-h-edgeInset)+'px';cam.style.transform='rotate(180deg)';}
   else if(rot===90){cam.style.left=(edgeInset+(h-w)/2)+'px';cam.style.top=(d.height*camFrac-h/2+camX)+'px';cam.style.transform='rotate(90deg)';}
   else{cam.style.left=(d.width-edgeInset-(h+w)/2)+'px';cam.style.top=(d.height*(1-camFrac)-h/2-camX)+'px';cam.style.transform='rotate(-90deg)';}};
  const camSize=clamp(d.cameraSize||20,8,60),camOff=d.cameraOffset==null?12:clamp(d.cameraOffset,0,60);
- if(d.camera==='punch'){cam.style.clipPath='none';cam.style.borderRadius='50%';camCenter(camSize,camSize,camOff);}
+ if(d.camera==='bezel'){cam.style.clipPath='none';cam.style.borderRadius='50%';
+  camCenter(camSize,camSize,-Math.round(bezelTop/2+camSize/2));}
+ else if(d.camera==='punch'){cam.style.clipPath='none';cam.style.borderRadius='50%';camCenter(camSize,camSize,camOff);}
  else if(d.camera==='teardrop'){cam.style.borderRadius='0';
   const tw=Math.round(camSize*1.6),th=Math.round(camSize*1.35);
   cam.style.clipPath='path("M0 0 H'+tw+' C'+tw+' '+Math.round(th*.55)+' '+Math.round(tw*.78)+' '+th+' '+Math.round(tw/2)+' '+th+' C'+Math.round(tw*.22)+' '+th+' 0 '+Math.round(th*.55)+' 0 0 Z")';camCenter(tw,th,0);}
  else if(d.camera==='island'){cam.style.clipPath='none';cam.style.borderRadius='99px';camCenter(Math.round(camSize*6.1),Math.round(camSize*1.7),camOff);}
  else if(d.camera==='notch'){cam.style.clipPath='none';cam.style.borderRadius='0 0 20px 20px';camCenter(Math.round(camSize*8.4),Math.round(camSize*1.4),0);}
- /* 折りたたみのヒンジ */
- const hinge=$('fold-hinge');
- if(d.type==='fold'&&d.posture!=='closed'){
-  hinge.style.display='block';
-  if(rot===90||rot===270){hinge.style.left='0';hinge.style.width='100%';hinge.style.height='14px';
-   hinge.style.top='calc(50% - 7px)';hinge.style.background='linear-gradient(180deg,transparent,rgba(0,0,0,.28) 46%,rgba(255,255,255,.10) 50%,rgba(0,0,0,.28) 54%,transparent)';}
-  else{hinge.style.top='0';hinge.style.height='100%';hinge.style.width='14px';
-   hinge.style.left='calc(50% - 7px)';hinge.style.background='';}
- }else hinge.style.display='none';
- $('btn-rotate').textContent='回転 '+(rot)+'°';
+ $('btn-rotate').textContent='回転 '+rot+'°';
  $('toolbar-title').textContent=d.name+' · '+d.width+'×'+d.height;
  $('device-summary').textContent=d.maker+' / '+d.type+' / '+d.width+'×'+d.height+' @'+d.refreshRate+'Hz / '+d.cpu+' / RAM '+d.ramGB+'GB / '+d.storageGB+'GB';
  applyBrightnessLayer();
+}
+function layoutFoldButtons(d,g,angle){
+ const el=$('device'),left=$('fold-left'),fz=g.depth/2;
+ const btns=(cfg.deviceId==='custom'&&cfg.custom.buttons)?cfg.custom.buttons:DEFAULT_BUTTONS;
+ const defs={power:{side:'right',pos:36,len:112},volup:{side:'right',pos:13,len:72},
+  voldown:{side:'right',pos:24,len:72},action:{side:'left',pos:58,len:64}};
+ const map={power:'side-power',volup:'side-vol-up',voldown:'side-vol-down',action:'side-action'};
+ /* 実機らしく間隔を空ける。設定位置が近くても最低30px空けて順にずらす */
+ const items=Object.keys(map).map(k=>{
+  const b=Object.assign({},defs[k],btns[k]||{});
+  const side=b.side||defs[k].side,len=clamp(b.len||84,24,220);
+  const along=(side==='left'||side==='right')?g.panelH:g.panelW;
+  return {k,b,side,len,along,at:Math.round(along*clamp(b.pos==null?16:b.pos,0,95)/100)};
+ }).filter(it=>it.b.show!==false);
+ ['left','right','top','bottom'].forEach(side=>{
+  const group=items.filter(it=>it.side===side).sort((a,b2)=>a.at-b2.at);
+  let cursor=-30;
+  group.forEach(it=>{it.at=Math.max(it.at,cursor+30);cursor=it.at+it.len;});
+  /* 下端/右端からはみ出す分は全体を戻して収める */
+  const over=group.length?Math.max(0,group[group.length-1].at+group[group.length-1].len-group[0].along):0;
+  if(over>0){let c=-30;group.forEach(it=>{it.at=Math.max(it.at-over,c+30);c=it.at+it.len;});}
+ });
+ /* 閉じた時は左パネル外側（アクション）が右側へ重なる。デフォルト位置は
+    音量/電源と重ならない下側に置き、旧設定・カスタムで重なる場合も
+    閉じ具合に応じて空きへ逃がす */
+ const actIt=items.find(x=>x.k==='action'&&x.side==='left');
+ if(actIt){ /* 重なり回避は角度に依存させない。開閉で縦位置が変わるため */
+  const rights=items.filter(x=>x.side==='right');
+  const overlaps=at=>rights.some(r=>at<r.at+r.len+18&&at+actIt.len+18>r.at);
+  if(overlaps(actIt.at)){
+   const below=rights.length?Math.max(...rights.map(r=>r.at+r.len))+24:actIt.at;
+   const above=rights.length?Math.min(...rights.map(r=>r.at))-24-actIt.len:actIt.at;
+   const free=(below+actIt.len<=actIt.along)?below:Math.max(0,above);
+   actIt.at=free;
+  }
+ }
+ Object.keys(map).forEach(k=>{
+  const it=items.find(x=>x.k===k),elBtn=$(map[k]);
+  if(!it){elBtn.style.display='none';return;}
+  const onLeft=it.side==='left';
+  const parent=onLeft?left:el;
+  if(elBtn.parentElement!==parent)parent.appendChild(elBtn);
+  elBtn.style.display='block';elBtn.dataset.side=it.side;
+  /* 物理ボタンは側面壁の面上に置く（厚み方向に幅を持ち、外へ2px突き出す）。
+     前面に寝かせたバーだと筐体から離れて見える */
+  elBtn.classList.add('fold-side-btn');
+  const bw2=g.depth+16;
+  if(it.side==='left'||it.side==='right'){
+   elBtn.style.width=bw2+'px';elBtn.style.height=it.len+'px';
+   elBtn.style.top=it.at+'px';
+   elBtn.style.left=(onLeft?(-bw2/2-2):(g.panelW-bw2/2+2))+'px';
+   elBtn.style.transform='rotateY(90deg)';
+  }else{
+   elBtn.style.height=bw2+'px';elBtn.style.width=it.len+'px';
+   elBtn.style.left=it.at+'px';
+   elBtn.style.top=((it.side==='top')?(-bw2/2-2):(g.panelH-bw2/2+2))+'px';
+   elBtn.style.transform='rotateX(90deg)';
+  }
+ });
 }
 function applyBrightnessLayer(){
  const running=Power.state==='running'||Power.state==='booting';
@@ -1166,7 +1741,9 @@ function setPowerUi(){renderVmList();
  const on=Power.state!=='off';
  const label=Power.state==='off'?'OFF':Power.sleeping?'スリープ':Power.state.toUpperCase();
  [$('power-pill'),$('toolbar-power')].forEach(p=>{p.textContent=label;p.className='pill '+(on?'on':'off');});
- $('screen-off').classList.toggle('on',Power.state==='off'||Power.sleeping);
+ if(device().type==='fold'){applyFoldDisplayPower(orientedDevice());
+  if(typeof foldDisplayAngle!=='undefined')renderDevice(foldDisplayAngle);} /* 切替フェードの電源状態反映 */
+ else $('screen-off').classList.toggle('on',Power.state==='off'||Power.sleeping);
  $('power-hint').style.display=Power.state==='off'?'block':'none';
  /* 状態に合わないボタンは押せない表示にする */
  const running=Power.state==='running';
@@ -1176,21 +1753,239 @@ function setPowerUi(){renderVmList();
   const el=$(id);if(el){el.disabled=Power.state==='off';el.style.opacity=Power.state==='off'?'0.35':'';}});
  applyBrightnessLayer();
 }
-function sendToOS(msg){
- const f=$('os-frame');if(!f.contentWindow)return;
- msg.ns='paa-emu';msg.v=1;msg.from='emulator';
- try{f.contentWindow.postMessage(msg,'*');}catch(e){}
+/* OSは1つだけ動く。表示先（サブ/メイン）を切り替えるだけ。
+   以前の3面クローン（左半分/右半分/サブで別々に起動）は廃止した。 */
+let guestDisplay=null;
+/* 内画面（メイン）⇔外画面（サブ）切替フェード。ちょっと開いた45°から発動し、
+   切替点（開65°/閉55°）の中心60°で最大、75°で終了する角度連動。
+   OS側ブリッジも同じ進行度（progress）を受け取り、OS内のぼかし＋縮小を連動させる。
+   二重に強くならないよう、ぼかしはエミュレーター側11px＋OS側4pxに分担し、
+   フェード（不透明度）はエミュレーター側だけでかける。
+   時間遷移ではなく角度そのもので決めるので、スライドバーで途中停止しても
+   その角度のぼけ具合で止まり、往復どちらでも連続する。 */
+function foldSwitchFade(angle){
+ const t=clamp(1-Math.abs(angle-60)/15,0,1);
+ const p=t*t*(3-2*t); /* smoothstep */
+ return {progress:p,startAngle:45,peakAngle:60,endAngle:75,
+  blur:11*p,osBlur:4*p,opacity:1-0.42*p};
 }
-function devicePayload(){const d=orientedDevice();return Object.assign({},d,{
+/* 折り目で画面を曲げる置換マップ。OSは1つのまま、右半分は右パネル平面に
+   そのまま貼り、左半分だけを折り目へ向けて圧縮＋縦方向の遠近を付けて
+   左パネル面に貼って見せる。3面クローン・状態分岐には戻さない。 */
+const bendMapCache=new Map();
+/* 左半分の正確な射影変換。参考実装では左画面は左パネル平面に貼られた
+   1枚の平面で、カメラ投影がそのまま形を決める。OSは1つのiframeしか
+   持てないため、右パネル平面に置いたゲストの左半分を、左パネル平面を
+   カメラから見た形と画素単位で一致するよう置換マップで曲げる。
+   以前の横圧縮k+縦倍率vの線形近似は楔形の暗い潰れと筐体との隙間を生んだ。 */
+function foldWarp(g,angle,mainY,fitScale,pad){
+ const pose=foldPose(angle),fz=g.depth/2;
+ const leftRot=(180-angle)*Math.PI/180;
+ const mid=(g.panelW/2)*(1-Math.cos(leftRot));
+ const P=5600; /* modelのscale()は2DでZに効かない。カメラ距離はfitScaleで割らない。
+    割るとスマホ幅（fitScale小）で曲げが弱くなり、画面が筐体穴より内側に
+    引っ込んで左端・上下に黒い帯が残る */
+ const guestLeft=(g.totalW/2+g.gap/2)+(g.panelW-g.main.bezel-g.halfW)-g.halfW;
+ const guestTop=mainY;
+ const cy=Math.cos(pose.yaw*Math.PI/180),sy=Math.sin(pose.yaw*Math.PI/180);
+ const cp=Math.cos(pose.pitch*Math.PI/180),sp=Math.sin(pose.pitch*Math.PI/180);
+ const cr=Math.cos(pose.roll*Math.PI/180),sr=Math.sin(pose.roll*Math.PI/180);
+ /* R = Rx(pitch) * Ry(yaw) * Rz(roll)。CSS座標(y下,z手前)での回転 */
+ function applyRt(x,y,z){ /* Rの転置。カメラ位置をモデル局所座標へ戻す */
+  let y1=y*cp+z*sp,z1=-y*sp+z*cp;            /* Rx(-pitch) */
+  let x2=x*cy-z1*sy,z2=x*sy+z1*cy;           /* Ry(-yaw) */
+  return [x2*cr+y1*sr,-x2*sr+y1*cr,z2];      /* Rz(-roll) */
+ }
+ const c0=applyRt(0,0,P);
+ const C=[c0[0]+mid,c0[1],c0[2]]; /* midpoint補正分だけカメラもずれる */
+ const sinL=Math.sin(leftRot),cosL=Math.cos(leftRot);
+ const n=[sinL,0,cosL],A=[-1.5*sinL,0,fz+2-1.5*cosL];
+ function sourceAt(x,yLocal){
+  const D=[guestLeft-g.totalW/2+x,guestTop-pad-g.panelH/2+yLocal,fz+0.6];
+  const d=[D[0]-C[0],D[1]-C[1],D[2]-C[2]];
+  const den=n[0]*d[0]+n[2]*d[2];
+  const t=(n[0]*(A[0]-C[0])+n[2]*(A[2]-C[2]))/den;
+  const Q=[C[0]+d[0]*t,C[1]+d[1]*t,C[2]+d[2]*t];
+  const dx=Q[0]*cosL-(Q[2]-(fz+2))*sinL;
+  return [dx+g.halfW,Q[1]-(mainY-g.panelH/2)];
+ }
+ function destAt(sx,syy){
+  const dx=sx-g.halfW,dy=mainY+syy-g.panelH/2,dz=-1.5;
+  const S=[dx*cosL+dz*sinL,dy,-dx*sinL+dz*cosL+fz+2];
+  const t=(fz+0.6-C[2])/(S[2]-C[2]);
+  const Q=[C[0]+(S[0]-C[0])*t,C[1]+(S[1]-C[1])*t];
+  return [Q[0]-(guestLeft-g.totalW/2),Q[1]-(guestTop-pad-g.panelH/2)];
+ }
+ return {sourceAt,destAt,guestLeft,guestTop};
+}
+function bendMapUrl(w,h,g,angle,mainY,fitScale,pad,padX){
+ padX=padX||0;
+ const qa=Math.round(angle*2)/2;
+ const key=[w,h,pad,padX,qa,g.panelW,g.panelH,g.depth,g.gap,Math.round(mainY*10),Math.round(fitScale*100)].join('|');
+ if(bendMapCache.has(key))return bendMapCache.get(key);
+ const warp=foldWarp(g,qa,mainY,fitScale,pad);
+ const mw=w+padX,mh=Math.max(2,Math.round((h+pad*2)/2)),scale=256; /* 8bit量子化を1px刻みに（細い線が千切れる防止） */
+ const c=document.createElement('canvas');c.width=mw;c.height=mh;
+ const ctx=c.getContext('2d'),img=ctx.createImageData(mw,mh),d=img.data;
+ for(let j=0;j<mh;j++){
+  const y=(j+0.5)/mh*(h+pad*2);let o=j*mw*4;
+  for(let i=0;i<mw;i++){
+   const x=(i+0.5)/mw*(w+padX)-padX;let dispX=0,dispY=0;
+   if(x<w/2){
+    const src=warp.sourceAt(x,y);
+    dispX=clamp(src[0],0,w/2)-x;
+    dispY=(pad+clamp(src[1],0,h))-y;
+   }
+   d[o]=(dispX/scale+0.5)*255;d[o+1]=(dispY/scale+0.5)*255;d[o+2]=128;d[o+3]=255;o+=4;
+  }
+ }
+ ctx.putImageData(img,0,0);
+ const url=c.toDataURL('image/png');
+ if(bendMapCache.size>120)bendMapCache.clear();
+ bendMapCache.set(key,url);
+ return url;
+}
+let foldTouchState=null;
+function setGuestPad(pad,dispH,padX,dispW){
+ /* 曲がった左半分は上下にも左にも伸びる。ゲスト箱に余白を持たせ、内容は
+    元の位置・大きさのまま置く（箱の外で切れて筐体枠だけ残るのを防ぐ。
+    左余白が無いと、ほぼ開いた時に左画面が箱の左端で切れて
+    筐体の穴との間に黒い帯が残る） */
+ padX=padX||0;
+ ['os-frame','uefi','boot-splash','shutdown-splash','brightness-layer','glass','screen-off'].forEach(id=>{
+  const e=$(id);if(!e)return;
+  e.style.top=pad?pad+'px':'';e.style.height=pad?dispH+'px':'';e.style.bottom=pad?'auto':'';
+  e.style.left=padX?padX+'px':'';e.style.width=padX?dispW+'px':(id==='os-frame'?'100%':'');e.style.right=padX?'auto':'';
+ });
+}
+function layoutGuest(d,g,angle,mainY,subX,subY,fitScale){
+ const guest=$('guest-layer'),fz=g.depth/2;
+ const act=d.activeDisplay==='sub'?'sub':'main';
+ const disp=act==='sub'?g.sub:g.main;
+ guestDisplay=act;
+ /* 電源OFF/スリープの黒画面はぼかさない・透かさない */
+ const fade=(Power.state==='off'||Power.sleeping)?{blur:0,opacity:1}:foldSwitchFade(angle);
+ const blurCss=fade.blur>0.05?' blur('+fade.blur.toFixed(2)+'px)':'';
+ guest.style.width=disp.width+'px';guest.style.height=disp.height+'px';
+ setGuestPad(0,disp.height);
+ guest.style.borderRadius=act==='sub'
+  ?'10px '+disp.radius+'px '+disp.radius+'px 10px':disp.radius+'px';
+ const frame=$('os-frame');
+ frame.style.left='0';frame.style.top='0';frame.style.width='100%';frame.style.height='100%';
+ const creaseEl=$('fold-crease'),touchEl=$('fold-touch');
+ let transform;
+ if(act==='main'){
+  /* メイン画面は右パネル平面に貼り、左半分だけを左パネル平面の
+     カメラ投影と一致するよう曲げる。筐体は両パネルとも表示したまま。 */
+  guest.style.transformOrigin='0 0';
+  const bent=angle<174; /* 開ききったら平面。タッチ層も切る（左側が反応しない原因） */
+  let pad=0,padX=0,warp=foldWarp(g,angle,mainY,fitScale,0),corners=null;
+  if(bent){
+   corners=[warp.destAt(-g.main.bezel,-(g.mainTop)),warp.destAt(g.halfW,0),warp.destAt(g.halfW,disp.height),warp.destAt(-g.main.bezel,disp.height+g.mainBot)];
+   const minY=Math.min(...corners.map(c=>c[1])),maxY=Math.max(...corners.map(c=>c[1]));
+   pad=clamp(Math.ceil(Math.max(0,-minY,maxY-disp.height))+4,0,240);
+   /* 左画面の投影はゲスト箱の左端より外へ出る。上下余白と同じく左余白を持たせる */
+   const minX=Math.min(warp.destAt(0,0)[0],warp.destAt(0,disp.height)[0]);
+   padX=clamp(Math.ceil(Math.max(0,-minX))+2,0,240);
+   warp=foldWarp(g,angle,mainY,fitScale,pad);
+   corners=[warp.destAt(-g.main.bezel,-(g.mainTop)),warp.destAt(g.halfW,0),warp.destAt(g.halfW,disp.height),warp.destAt(-g.main.bezel,disp.height+g.mainBot)];
+  }
+  if(pad||padX){guest.style.height=(disp.height+pad*2)+'px';guest.style.width=(disp.width+padX)+'px';
+   setGuestPad(pad,disp.height,padX,disp.width);
+   const cam=$('camera');cam.style.top=(parseFloat(cam.style.top)||0)+pad+'px';
+   cam.style.left=(parseFloat(cam.style.left)||0)+padX+'px';}
+  transform='translate3d('+(warp.guestLeft-padX)+'px,'+(warp.guestTop-pad)+'px,'+(fz+0.6)+'px)';
+  if(bent){
+   const fe=$('fold-bend-map');
+   fe.setAttribute('width',disp.width+padX);fe.setAttribute('height',disp.height+pad*2);
+   const url=bendMapUrl(disp.width,disp.height,g,angle,mainY,fitScale,pad,padX);
+   if(fe.getAttribute('href')!==url)fe.setAttribute('href',url);
+   $('fold-bend-disp').setAttribute('scale',256);
+   guest.style.filter='url(#fold-bend)'+blurCss; /* 曲げの後にぼかす */
+   /* クリップは左「画面」の投影四辺形そのもの。ベゼル分まで広げると
+      画面が筐体枠を覆って上下端が筐体と合わなくなる（左がおかしい真因）。
+      折り目に白線や陰影は付けない。参考実装の画面は無陰影。 */
+   const sc=[warp.destAt(0,0),warp.destAt(g.halfW,0),warp.destAt(g.halfW,disp.height),warp.destAt(0,disp.height)];
+   const cx=sc.reduce((a,c)=>a+c[0],0)/4,cy2=sc.reduce((a,c)=>a+c[1],0)/4;
+   const exp=sc.map(c=>{const dx=c[0]-cx,dy=c[1]-cy2,l=Math.hypot(dx,dy)||1;
+    return [c[0]+dx/l*0.5+padX,c[1]+dy/l*0.5];});
+   const r=disp.radius;
+   const arc=(ccx,ccy,rr,a0,a1)=>{const pts=[];for(let i=0;i<=4;i++){const a=(a0+(a1-a0)*i/4)*Math.PI/180;
+     pts.push((ccx+rr*Math.cos(a)).toFixed(1)+'px '+(ccy+rr*Math.sin(a)).toFixed(1)+'px');}return pts.join(',');};
+   const pt=c=>c[0].toFixed(1)+'px '+c[1].toFixed(1)+'px';
+   const cut=(a,b,dist)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
+    return [a[0]+dx/l*dist,a[1]+dy/l*dist];};
+   const rc=r*0.85*Math.cos((180-angle)*Math.PI/360);
+   const cornerArc=(a,corner,b)=>{const p1=cut(corner,a,rc),p2=cut(corner,b,rc),pts=[];
+    for(let i=0;i<=4;i++){const t=i/4,u=1-t;
+     pts.push(pt([u*u*p1[0]+2*u*t*corner[0]+t*t*p2[0],u*u*p1[1]+2*u*t*corner[1]+t*t*p2[1]]));}
+    return pts.join(',');};
+   guest.style.clipPath='polygon('+cornerArc(exp[3],exp[0],exp[1])+','+pt(exp[1])+','+(g.halfW+padX)+'px '+pad+'px,'
+    +(disp.width+padX-r)+'px '+pad+'px,'+arc(disp.width+padX-r,pad+r,r,-90,0)+','
+    +(disp.width+padX)+'px '+(pad+disp.height-r)+'px,'+arc(disp.width+padX-r,pad+disp.height-r,r,0,90)+','
+    +(g.halfW+padX)+'px '+(pad+disp.height)+'px,'+pt(exp[2])+','+cornerArc(exp[2],exp[3],exp[0])+')';
+   creaseEl.style.display='none';
+   foldTouchState={w:disp.width,h:disp.height,pad,padX,warp};
+   touchEl.style.display='block';
+   touchEl.style.clipPath='polygon('+sc.map(c=>pt([c[0]+padX,c[1]])).join(',')+')';
+  }else{
+   guest.style.filter=blurCss.trim();guest.style.clipPath='none';
+   creaseEl.style.display='none';touchEl.style.display='none';foldTouchState=null;
+  }
+ }else{
+  guest.style.transformOrigin='0 0';
+  guest.style.filter=blurCss.trim();guest.style.clipPath='none';
+  creaseEl.style.display='none';touchEl.style.display='none';foldTouchState=null;
+  /* サブは左パネル背面の平面に貼り付く。左パネル変換と背面変換を合成した位置 */
+  const leftRot=(180-angle)*Math.PI/180;
+  const Lx=g.totalW/2-g.gap/2-g.panelW,Ox=g.panelW+g.gap/2,Oy=g.panelH/2;
+  const wx=(g.panelW-subX)-Ox,wy=subY-Oy,wz=-(fz+1.1)-(fz+2);
+  const rx=wx*Math.cos(leftRot)+wz*Math.sin(leftRot);
+  const rz=-wx*Math.sin(leftRot)+wz*Math.cos(leftRot)+(fz+2);
+  transform='translate3d('+(Lx+Ox+rx)+'px,'+(Oy+wy)+'px,'+rz+'px) rotateY('+(180-angle+180)+'deg)';
+ }
+ /* 切替フェードは角度連動（foldSwitchFade）。transform・opacityとも
+    時間遷移を付けない（開閉中に画面だけ遅れて筐体から離れて浮くため） */
+ guest.style.transition='none';
+ guest.style.opacity=fade.opacity<0.999?fade.opacity.toFixed(3):'';
+ guest.style.transform=transform;
+}
+function osFrames(){
+ return [{el:$('os-frame'),kind:device().type==='fold'?foldActiveFor(cfg.settings.hingeAngle==null?180:cfg.settings.hingeAngle):'main'}];
+}
+function sendToOS(msg,onlyFrame){
+ msg.ns='paa-emu';msg.v=1;msg.from='emulator';
+ const el=onlyFrame||$('os-frame');
+ if(!el||!el.contentWindow)return;
+ const m=(msg.type==='device'||msg.type==='hello')
+  ?Object.assign({},msg,{device:devicePayload(msg._angle)}):msg;
+ try{el.contentWindow.postMessage(m,'*');}catch(e){}
+}
+function devicePayload(angleOverride){
+ const d=orientedDevice(angleOverride);
+ if(d.type==='fold'){
+  d.face=d.activeDisplay;
+  /* OS側と連動する切替フェードの進行度。電源OFF/スリープの黒画面では無効。 */
+  d.foldFade=(Power.state==='off'||Power.sleeping)
+   ?{progress:0,startAngle:45,peakAngle:60,endAngle:75,blur:0,osBlur:0,opacity:1}
+   :foldSwitchFade(d.hingeAngle);
+ }
+ return Object.assign({},d,{
  battery:cfg.settings.battery,charging:cfg.settings.charging,
  charger:cfg.settings.charger||'none',batteryHealth:cfg.settings.batteryHealth||'good',
  network:cfg.settings.networkOverride||d.network});}
 function sendSettings(hud){sendToOS({type:'settings',settings:Object.assign({},cfg.settings),showHud:hud});applyBrightnessLayer();}
-function sendDevice(){sendToOS({type:'device',device:devicePayload()});}
+function sendDevice(angleOverride){sendToOS({type:'device',_angle:angleOverride});}
 
 /* ---------- Firmware / UEFI ---------- */
 function fwLog(m){firmwareLog.push(m);if(firmwareLog.length>14)firmwareLog.shift();}
-function showUefi(html){const u=$('uefi');const d=orientedDevice();u.classList.toggle('small',d.width<300||d.height<340);u.innerHTML=html;u.classList.add('on');}
+function showUefi(html){const u=$('uefi');const d=orientedDevice();
+ /* UEFIは単一ゲスト層の中。折りたたみでもサブ/メインどちらでも正面に1枚で出て操作できる */
+ u.classList.toggle('small',d.width<300||d.height<340);
+ u.style.left='';u.style.top='';u.style.width='';u.style.height='';u.style.bottom='';
+ u.style.marginLeft='';u.style.marginTop='';u.style.zIndex='';u.style.transform='';
+ u.innerHTML=html;u.classList.add('on');
+ if(d.type==='fold')renderDevice(foldDisplayAngle); /* 曲げ余白の位置へ戻す */}
 function hideUefi(){$('uefi').classList.remove('on');$('uefi').innerHTML='';}
 function firmwareSplash(){
  const d=orientedDevice();
@@ -1396,6 +2191,7 @@ function showShutdown(blob,on){
 async function shutdownSequence(next){
  if(Power.state==='off')return;
  if(Power.state==='shutting-down')return Power.shutdownPromise;
+ const gen=Power.forceGen||0;
  const run=(async()=>{
  const wasRunning=Power.state==='running'||Power.state==='booting';
  clearTimers();Power.state='shutting-down';Power.sleeping=false;setPowerUi();
@@ -1406,6 +2202,7 @@ async function shutdownSequence(next){
   sendToOS({type:'power',action:'shutdown'}); /* shutdown.png表示中にDBキャッシュを消す（実フォルダ時のみOS側で実行） */
   log('シャットダウン中…');
   await new Promise(r=>setTimeout(r,blob?2400:700));
+  if((Power.forceGen||0)!==gen)return; /* 強制シャットダウン済み */
  }
  $('shutdown-splash').classList.remove('on');
  unloadOS();Power.state='off';setPowerUi();log('電源OFF');
@@ -1473,7 +2270,7 @@ async function startOSLoad(){
  }
  Power.state='booting';Power.osBooted=false;Power.osReady=false;Power.splashDone=false;Power.bootStartedAt=Date.now();
  hideUefi();setPowerUi();
- const splash=$('boot-splash');splash.classList.add('on');
+ const splash=$('boot-splash');splash.classList.add('on'); /* 単一ゲスト層なので折りたたみでも1枚 */
  prepareBootGif();
  const frame=$('os-frame');
  if(osBlobUrl)URL.revokeObjectURL(osBlobUrl);
@@ -1493,7 +2290,7 @@ function maybeRevealOS(force){
  log('OS起動完了');
 }
 function unloadOS(){
- const f=$('os-frame');f.removeAttribute('src');f.src='about:blank';
+ const f=$('os-frame');if(f){f.removeAttribute('src');f.src='about:blank';}
  if(osBlobUrl){URL.revokeObjectURL(osBlobUrl);osBlobUrl=null;}
  Power.osBooted=false;Power.sleeping=false;
 }
@@ -1518,21 +2315,42 @@ function adjustVolume(delta){
  if(cfg.settings.volume>0)cfg.settings.muted=false;
  saveCfg();sendSettings('volume');
 }
-function bindHold(el,{onPress,onLong,onRepeat}={}){
- let downAt=0,longTimer=null,repeatTimer=null,longFired=false;
+function bindHold(el,{onPress,onLong,onRepeat,onForce}={}){
+ let downAt=0,longTimer=null,repeatTimer=null,forceTimer=null,longFired=false,forceFired=false,holdRaf=0;
+ el.addEventListener('contextmenu',e=>e.preventDefault());
+ const showHold=()=>{
+  const box=$('hold-indicator');if(!box||!onForce)return;
+  box.style.display='block';box.classList.remove('force');
+  const tick=()=>{
+   if(!downAt)return;
+   const held=Date.now()-downAt;
+   $('hold-indicator-bar').style.width=Math.min(100,held/100)+'%';
+   $('hold-indicator-text').textContent=held<650
+    ?'電源長押し中…'
+    :'長押し中 '+(held/1000).toFixed(1)+'秒（10秒で強制シャットダウン）';
+   box.classList.toggle('force',held>=650);
+   holdRaf=requestAnimationFrame(tick);
+  };
+  tick();
+ };
+ const hideHold=()=>{cancelAnimationFrame(holdRaf);const box=$('hold-indicator');if(box)box.style.display='none';};
  el.addEventListener('pointerdown',e=>{
   e.preventDefault();try{el.setPointerCapture&&e.pointerId!==undefined&&el.setPointerCapture(e.pointerId);}catch(_){}
-  el.classList.add('held');downAt=Date.now();longFired=false;
+  el.classList.add('held');downAt=Date.now();longFired=false;forceFired=false;
   if(onLong)longTimer=setTimeout(()=>{longFired=true;onLong();},650);
+  if(onForce)forceTimer=setTimeout(()=>{forceFired=true;hideHold();onForce();},10000);
   if(onRepeat)repeatTimer=setInterval(()=>{if(Date.now()-downAt>450)onRepeat();},140);
+  showHold();
  });
- const up=e=>{
-  if(!downAt)return;el.classList.remove('held');
-  clearTimeout(longTimer);clearInterval(repeatTimer);
+ const up=(e,cancelled)=>{
+  if(!downAt)return;el.classList.remove('held');hideHold();
+  clearTimeout(longTimer);clearTimeout(forceTimer);clearInterval(repeatTimer);
   const held=Date.now()-downAt;downAt=0;
-  if(!longFired&&held<650&&onPress)onPress();
+  /* スクロール等でキャンセルされた場合は単押し扱いにしない */
+  if(!cancelled&&!forceFired&&!longFired&&held<650&&onPress)onPress();
  };
- el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+ el.addEventListener('pointerup',e=>up(e,false));
+ el.addEventListener('pointercancel',e=>up(e,true));
 }
 function powerPress(){
  if(Power.state==='uefi'){
@@ -1550,12 +2368,26 @@ function powerPress(){
  /* booting中の単押しは無反応（OS起動前にスリープへ入って詰まるのを防ぐ）。長押しは強制OFF */
 }
 function powerLong(){
+ try{navigator.vibrate&&navigator.vibrate(15);}catch(_){}
  if(Power.state==='off'){powerOn();return;}
  if(Power.state==='running')osButton('power','longpress');
  else powerOff(); /* UEFI/ブート中は強制OFF */
 }
-bindHold($('side-power'),{onPress:powerPress,onLong:powerLong});
-bindHold($('btn-power-long'),{onPress:powerPress,onLong:powerLong});
+function powerForce(){
+ /* 電源10秒長押し: OSの状態に関係なくエミュレーター側で強制シャットダウン。
+    OSへは通知せず即断する（実機の強制OFFと同じ）。途中で離せば通常長押しのまま */
+ if(Power.state==='off')return;
+ Power.forceGen=(Power.forceGen||0)+1;
+ clearTimers();unloadOS();hideUefi();
+ $('boot-splash').classList.remove('on');
+ $('shutdown-splash').classList.remove('on');
+ Power.state='off';Power.sleeping=false;Power.shutdownPromise=null;
+ setPowerUi();
+ try{navigator.vibrate&&navigator.vibrate([40,40,40]);}catch(_){}
+ log('電源ボタン10秒長押し: 強制シャットダウン');
+}
+bindHold($('side-power'),{onPress:powerPress,onLong:powerLong,onForce:powerForce});
+bindHold($('btn-power-long'),{onPress:powerPress,onLong:powerLong,onForce:powerForce});
 function volumeButton(dir){
  if(Power.state==='running')osButton(dir>0?'volume-up':'volume-down','press');
  else if(Power.state==='uefi'){
@@ -1580,7 +2412,8 @@ $('btn-rotate').onclick=()=>{
  saveCfg();renderDevice();sendDevice();sendSettings();
  log('画面回転: '+cfg.settings.rotation+'°（'+cfg.settings.orientation+'）');
 };
-bindHold($('rail-power'),{onPress:powerPress,onLong:powerLong});
+bindHold($('rail-power'),{onPress:powerPress,onLong:powerLong,onForce:powerForce});
+bindHold($('btn-power-toolbar'),{onPress:powerPress,onLong:powerLong,onForce:powerForce});
 $('rail-vol-up').onclick=()=>volumeButton(1);
 $('rail-vol-down').onclick=()=>volumeButton(-1);
 $('rail-rotate').onclick=()=>$('btn-rotate').click();
@@ -1590,7 +2423,7 @@ $('rail-recents').onclick=()=>$('btn-recents').click();
 $('rail-fullscreen').onclick=()=>$('btn-fullscreen').click();
 $('btn-fullscreen').onclick=()=>{const w=$('stage-wrap');if(document.fullscreenElement)document.exitFullscreen();else w.requestFullscreen&&w.requestFullscreen();};
 /* キーボード: Ctrl+P=電源（押し続けで長押し） Ctrl+=/+=音量+ Ctrl+-=音量- */
-let ctrlPowerDownAt=0,ctrlPowerTimer=null,ctrlPowerLong=false;
+let ctrlPowerDownAt=0,ctrlPowerTimer=null,ctrlPowerForceTimer=null,ctrlPowerLong=false;
 window.addEventListener('keydown',e=>{
  if(e.ctrlKey&&!e.metaKey&&!e.altKey){
   const k=e.key.toLowerCase();
@@ -1600,6 +2433,7 @@ window.addEventListener('keydown',e=>{
    ctrlPowerDownAt=Date.now();ctrlPowerLong=false;
    $('side-power').classList.add('held');
    ctrlPowerTimer=setTimeout(()=>{ctrlPowerLong=true;powerLong();},650);
+   ctrlPowerForceTimer=setTimeout(()=>{ctrlPowerLong=true;powerForce();},10000);
    return;
   }
   if(e.key==='='||e.key==='+'){e.preventDefault();volumeButton(1);return;}
@@ -1637,15 +2471,17 @@ window.addEventListener('keydown',e=>{
    ============================================================ */
 const OS_SETTABLE=['brightness','volume','muted'];
 function applyOsSettings(incoming){
- if(!incoming||typeof incoming!=='object')return;
+ if(!incoming||typeof incoming!=='object')return false;
+ let changed=false;
  for(const k of OS_SETTABLE){
-  if(k in incoming)cfg.settings[k]=incoming[k];
+  if(k in incoming&&cfg.settings[k]!==incoming[k]){cfg.settings[k]=incoming[k];changed=true;}
  }
- saveCfg();applyBrightnessLayer();syncPanel();
+ if(changed){saveCfg();applyBrightnessLayer();syncPanel();}
+ return changed;
 }
 window.addEventListener('keyup',e=>{
  if(e.key.toLowerCase()==='p'&&ctrlPowerDownAt){
-  clearTimeout(ctrlPowerTimer);
+  clearTimeout(ctrlPowerTimer);clearTimeout(ctrlPowerForceTimer);
   $('side-power').classList.remove('held');
   const held=Date.now()-ctrlPowerDownAt;ctrlPowerDownAt=0;
   if(!ctrlPowerLong&&held<650)powerPress();
@@ -1674,12 +2510,12 @@ async function preloadHostData(){
  }catch(e){log('実フォルダ読み込み失敗: '+e.message);}
  return out;
 }
-let sendHelloPromise=null;
-function sendHello(boot){
- /* ready-requestが連打されてもhello送信は1回に集約する（preload読み込みと
-    ログの重複防止）。実行中の呼び出しは同じPromiseに相乗りする。 */
- if(sendHelloPromise)return sendHelloPromise;
- sendHelloPromise=(async()=>{
+const sendHelloPromises=new Map();
+function sendHello(boot,frameEl){
+ /* ready-requestが連打されてもhello送信は1回に集約する */
+ const key='os-frame'; /* OSは1つだけ */
+ if(sendHelloPromises.has(key))return sendHelloPromises.get(key);
+ const promise=(async()=>{
   try{
    /* ゲストへホストのフォルダハンドルは渡さない。実フォルダでも仮想でも、
       OSはRPC経由のストレージとして認識し、読み書きはエミュレーターが仲介する */
@@ -1687,33 +2523,38 @@ function sendHello(boot){
     rootName:cfg.storage.mode==='host'?((hostHandle&&hostHandle.name)||cfg.storage.hostName||cfg.storage.profile):cfg.storage.profile};
    const localStorageData=await kvGet('localStorage:'+machine.id).catch(()=>null);
    const preload=boot?await preloadHostData():{files:{}};
-   sendToOS({type:'hello',boot:!!boot,device:devicePayload(),localStorage:localStorageData||{},
+   sendToOS({type:'hello',boot:!!boot,localStorage:localStorageData||{},
     os:{name:cfg.os.name,version:cfg.os.version,provider:cfg.os.provider,build:cfg.os.build,source:cfg.os.kind},
-    settings:Object.assign({},cfg.settings),storage,preload});
-  }finally{sendHelloPromise=null}
+    settings:Object.assign({},cfg.settings),storage,preload},frameEl||$('os-frame'));
+  }finally{sendHelloPromises.delete(key)}
  })();
- return sendHelloPromise;
+ sendHelloPromises.set(key,promise);
+ return promise;
 }
 window.addEventListener('message',async e=>{
- const frame=$('os-frame');
- if(e.source!==frame.contentWindow)return;
+ const src=osFrames().find(f=>f.el&&e.source===f.el.contentWindow);
+ if(!src)return;
  const msg=e.data;if(!msg||msg.ns!=='paa-emu'||msg.v!==1)return;
  const osAlive=Power.state==='booting'||Power.state==='running'||Power.state==='shutting-down';
- if(msg.type==='ready-request'){if(Power.state==='booting'||Power.state==='running')sendHello(true);}
- else if(msg.type==='ready'){if(!osAlive)return;Power.osReady=true;if(pendingBootAsset)sendToOS({type:'asset',name:'boot.gif',blob:pendingBootAsset});maybeRevealOS();log('OS接続: '+(msg.info?msg.info.osName+' '+msg.info.version:''));}
+ const isActive=true; /* OSは1つだけ。表示先が変わっても同じOS */
+ if(msg.type==='ready-request'){if(Power.state==='booting'||Power.state==='running')sendHello(true,src.el);}
+ else if(msg.type==='ready'){if(!osAlive)return;
+  if(pendingBootAsset)sendToOS({type:'asset',name:'boot.gif',blob:pendingBootAsset},src.el);
+  Power.osReady=true;maybeRevealOS();log('OS接続: '+(msg.info?msg.info.osName+' '+msg.info.version:''));}
  else if(msg.type==='booted'){if(!osAlive)return;Power.osBooted=true;maybeRevealOS();}
  else if(msg.type==='boot-error'){if(osAlive){log('OS起動エラー: '+msg.message);Power.splashDone=true;maybeRevealOS(true);}}
- else if(msg.type==='rpc'){if(osAlive)handleRpc(msg);}
- else if(msg.type==='state'){if(!osAlive)return;
-  Power.sleeping=!!msg.sleeping;
-  if(msg.settings)applyOsSettings(msg.settings);
+ else if(msg.type==='rpc'){if(osAlive)handleRpc(msg,src.el);}
+ else if(msg.type==='state'){if(!osAlive||!isActive)return;
+  /* boot中はスリープさせない */
+  Power.sleeping=Power.state==='booting'?false:!!msg.sleeping;
+  if(msg.settings&&applyOsSettings(msg.settings))sendSettings();
   setPowerUi();
  }
  else if(msg.type==='request'){
   if(!osAlive)return;
   if(msg.action==='set-settings')applyOsSettings(msg.settings);
   else if(msg.action==='localstorage'){kvSet('localStorage:'+machine.id,msg.data||{}).catch(()=>{});}
-  else if(msg.action==='screen'){Power.sleeping=!msg.on;setPowerUi();}
+  else if(msg.action==='screen'){if(Power.state!=='booting'||msg.on){Power.sleeping=!msg.on;setPowerUi();}}
   else if(msg.action==='reboot')reboot();
   else if(msg.action==='power-off')powerOff();
   else if(msg.action==='fullscreen'){const w=$('stage-wrap');
@@ -1754,6 +2595,7 @@ async function switchMachine(id){
  if(Power.state!=='off'&&!confirm('電源を切ってマシンを切り替えますか？'))return;
  powerOff();if(Power.shutdownPromise)await Power.shutdownPromise;
  store.activeId=id;machine=store.machines.find(m=>m.id===id);cfg=machine.cfg;
+ foldDisplayAngle=cfg.settings.hingeAngle==null?180:cfg.settings.hingeAngle;
  hostHandle=await kvGet(hostKey()).catch(()=>null);
  saveCfg();syncPanel();renderDevice();refreshOsStatus();setPowerUi();
  log('マシン切替: '+machine.name);
@@ -1810,12 +2652,27 @@ $('storage-mode').value=cfg.storage.mode;
  if(!editingCustom){$('c-name').value=c.name;$('c-maker').value=c.maker;$('c-model').value=c.model||'';$('c-type').value=c.type;
  $('c-width').value=c.width;$('c-height').value=c.height;$('c-dpr').value=c.dpr;
  $('c-refresh').value=c.refreshRate;$('c-radius').value=c.radius;$('c-bezel').value=c.bezel;
+ $('c-bezel-top').value=c.bezelTop==null?c.bezel:c.bezelTop;$('c-bezel-bottom').value=c.bezelBottom==null?c.bezel:c.bezelBottom;
+ const btns=c.buttons||DEFAULT_BUTTONS;
+ ['power','volup','voldown','action'].forEach(k=>{const b=btns[k]||DEFAULT_BUTTONS[k];
+  $('btn-'+k+'-show').checked=b.show!==false;$('btn-'+k+'-side').value=b.side||'right';
+  $('btn-'+k+'-pos').value=b.pos==null?16:b.pos;$('btn-'+k+'-len').value=b.len||84;});
  $('c-camera').value=c.camera;$('c-safe-top').value=c.safe.top;$('c-safe-bottom').value=c.safe.bottom;
  $('c-dpi').value=c.dpi||420;$('c-fold-state').value=c.foldState||'open';
  $('c-camera-pos').value=c.cameraPos||'center';$('c-camera-size').value=c.cameraSize||20;$('c-camera-offset').value=c.cameraOffset==null?12:c.cameraOffset;$('c-camera-x').value=clamp(c.cameraX==null?0:c.cameraX,-160,160);
  $('c-cpu').value=c.cpu;$('c-cores').value=c.cores;$('c-clock').value=c.clock;
  $('c-gpu').value=c.gpu;$('c-ram').value=c.ramGB;$('c-storage').value=c.storageGB;
- $('c-battery').value=c.batteryMah;$('c-network').value=c.network;}
+ $('c-battery').value=c.batteryMah;$('c-network').value=c.network;
+ const fd=c.foldDisplays||DEFAULT_FOLD_DISPLAYS;
+ [['fm',fd.main],['fs',fd.sub]].forEach(([pre,v])=>{
+  $(pre+'-width').value=v.width;$(pre+'-height').value=v.height;$(pre+'-dpi').value=v.dpi;
+  $(pre+'-refresh').value=v.refreshRate;$(pre+'-radius').value=v.radius;$(pre+'-bezel').value=v.bezel;
+  $(pre+'-bezel-top').value=v.bezelTop==null?v.bezel:v.bezelTop;$(pre+'-bezel-bottom').value=v.bezelBottom==null?v.bezel:v.bezelBottom;
+  $(pre+'-camera').value=v.camera;$(pre+'-camera-pos').value=v.cameraPos||'center';
+  $(pre+'-camera-size').value=v.cameraSize||20;$(pre+'-camera-offset').value=v.cameraOffset==null?12:v.cameraOffset;
+  $(pre+'-camera-x').value=clamp(v.cameraX==null?0:v.cameraX,-160,160);});
+ $('c-thickness').value=c.thickness==null?18:c.thickness;$('c-hinge-gap').value=c.hingeGap==null?6:c.hingeGap;
+ $('fold-displays').style.display=c.type==='fold'?'block':'none';}
  syncBatteryUi();syncFoldUi();
  applyBrightnessLayer();
 }
@@ -1850,6 +2707,7 @@ const TYPE_DEFAULTS={
  desktop:{width:1280,height:800,dpr:1,dpi:160,refreshRate:60,radius:10,bezel:14,camera:'none'}
 };
 function applyTypeDefaults(){
+ $('fold-displays').style.display=$('c-type').value==='fold'?'block':'none';
  const t=$('c-type').value;const d=TYPE_DEFAULTS[t];if(!d)return;
  let w=d.width,h=d.height;
  /* 折りたたみの横幅は開いた時の内側画面。閉じた時の幅はヒンジ角から決まる */
@@ -1883,19 +2741,62 @@ function syncFoldUi(){
  const isFold=device().type==='fold';
  $('fold-box').style.display=isFold?'block':'none';
  if(!isFold)return;
- const angle=Math.round(clamp(cfg.settings.hingeAngle==null?180:cfg.settings.hingeAngle,0,180));
+ const angle=clamp(cfg.settings.hingeAngle==null?180:cfg.settings.hingeAngle,0,180);
  if(document.activeElement!==$('hinge-angle'))$('hinge-angle').value=angle;
  const posture=foldPosture(angle);
  $('hinge-val').textContent=angle+'°（'+(posture==='closed'?'閉':posture==='half'?'半開き':'開')+'）';
  document.querySelectorAll('[data-posture]').forEach(b=>{
   b.classList.toggle('primary',b.dataset.posture===posture);});
+ const th=clamp(cfg.custom.thickness==null?18:cfg.custom.thickness,4,44);
+ const hg=clamp(cfg.custom.hingeGap==null?6:cfg.custom.hingeGap,0,28);
+ if(document.activeElement!==$('fold-thickness'))$('fold-thickness').value=th;
+ if(document.activeElement!==$('fold-hinge-gap'))$('fold-hinge-gap').value=hg;
+ $('fold-thickness-val').textContent=th+'px';
+ $('fold-hinge-gap-val').textContent=hg+'px';
 }
-function setHinge(angle){
- /* 折りたたみは実機同様、再起動なしで開閉できる。OSはそのまま追従する。 */
- cfg.settings.hingeAngle=Math.round(clamp(angle,0,180));
- saveCfg();syncFoldUi();renderDevice();sendDevice();
- log('ヒンジ角 '+cfg.settings.hingeAngle+'°（'+foldPosture(cfg.settings.hingeAngle)+'）');
+/* ヒンジ物理: サイトと同じ指数スムージングで目標角へ追従する。
+   step=1-exp(-10dt)。表示角は連続値で、角度はpostMessageでOSへ送る。 */
+let hingeLoop=0,hingeLastT=0;
+let lastDeviceSend=0,deviceSendTimer=0;
+function sendDeviceThrottled(angle,force){
+ const now=performance.now();
+ if(force||now-lastDeviceSend>=50){lastDeviceSend=now;clearTimeout(deviceSendTimer);sendDevice(angle);return;}
+ clearTimeout(deviceSendTimer);
+ deviceSendTimer=setTimeout(()=>{lastDeviceSend=performance.now();sendDevice(foldDisplayAngle);},55);
 }
+function setHinge(angle,quiet){
+ cfg.settings.hingeAngle=Math.round(clamp(angle,0,180)*10)/10;
+ saveCfg();syncFoldUi();
+ if(foldDisplayAngle==null)foldDisplayAngle=cfg.settings.hingeAngle;
+ if(quiet){ /* スライドバー操作中は指に1:1で追従させる（画面がついてこない対策） */
+  foldDisplayAngle=cfg.settings.hingeAngle;
+  renderDevice(foldDisplayAngle);
+  sendDeviceThrottled(foldDisplayAngle);
+  return;
+ }
+ if(!hingeLoop){hingeLastT=performance.now();
+  const stepFn=now=>{
+   const dt=Math.min((now-hingeLastT)/1000||0.016,0.1);hingeLastT=now;
+   const target=cfg.settings.hingeAngle;
+   const step=1-Math.exp(-10*dt);
+   foldDisplayAngle+=(target-foldDisplayAngle)*step;
+   if(Math.abs(target-foldDisplayAngle)<0.05)foldDisplayAngle=target;
+   renderDevice(foldDisplayAngle);
+   sendDeviceThrottled(foldDisplayAngle,foldDisplayAngle===target);
+   if(foldDisplayAngle!==target)hingeLoop=requestAnimationFrame(stepFn);
+   else hingeLoop=0;
+  };
+  hingeLoop=requestAnimationFrame(stepFn);
+ }
+ if(!quiet)log('ヒンジ角 '+cfg.settings.hingeAngle+'°（'+foldPosture(cfg.settings.hingeAngle)+'）');
+}
+function readFoldDisplay(pre){return{width:clamp($(pre+'-width').value,160,3840),height:clamp($(pre+'-height').value,160,3840),
+ dpi:clamp($(pre+'-dpi').value,120,640),refreshRate:clamp($(pre+'-refresh').value,30,240),
+ radius:clamp($(pre+'-radius').value,0,90),bezel:clamp($(pre+'-bezel').value,0,40),
+ bezelTop:clamp($(pre+'-bezel-top').value,0,90),bezelBottom:clamp($(pre+'-bezel-bottom').value,0,90),camera:$(pre+'-camera').value,
+ cameraPos:$(pre+'-camera-pos').value,cameraSize:clamp($(pre+'-camera-size').value,8,60),
+ cameraOffset:clamp($(pre+'-camera-offset').value,0,60),cameraX:clamp($(pre+'-camera-x').value,-160,160)};}
+function animateHinge(target){setHinge(target);} /* 追従は指数スムージング側で行う */
 function bindPanel(){
  $('btn-vm-new').onclick=()=>newMachine(false);
  $('btn-vm-preset').onclick=async()=>{
@@ -1962,9 +2863,62 @@ function bindPanel(){
   cfg.settings.charging=(cfg.settings.charger||'none')!=='none'&&!['dead','failure'].includes(cfg.settings.batteryHealth);
   saveCfg();syncBatteryUi();sendSettings();sendDevice();
   log('バッテリー健康状態: '+cfg.settings.batteryHealth);};
- $('hinge-angle').oninput=e=>setHinge(Number(e.target.value));
+ $('hinge-angle').oninput=e=>setHinge(Number(e.target.value),true);
+/* 曲がった左半分のタップ転送。見えている位置からOS座標へ戻し、
+   postMessageでOS側ブリッジへ渡して合成イベントを発火させる。
+   iframe直接操作はBlob/OS取得時に読めず左側が反応しなくなるため使わない。 */
+(function(){
+ const el=$('fold-touch');if(!el)return;
+ let down=false,downXY=null;
+ function mapXY(e){
+  const st=foldTouchState;if(!st||!st.warp)return null;
+  const x=e.offsetX-(st.padX||0);
+  if(x>=st.w/2)return null;
+  const src=st.warp.sourceAt(x,e.offsetY);
+  return {x:clamp(src[0],0,st.w-1),y:clamp(src[1],0,st.h-1)};
+ }
+ function send(kind,e,pt){
+  sendToOS({type:'input',kind,x:pt.x,y:pt.y,button:e.button||0,buttons:e.buttons||0,
+   pointerId:e.pointerId||1,pointerType:e.pointerType||'mouse',
+   deltaX:e.deltaX||0,deltaY:e.deltaY||0});
+ }
+ el.addEventListener('pointerdown',e=>{
+  const pt=mapXY(e);if(!pt)return;
+  e.preventDefault();
+  try{el.setPointerCapture(e.pointerId);}catch(err){}
+  down=true;downXY=pt;
+  send('pointerdown',e,pt);send('mousedown',e,pt);
+ });
+ el.addEventListener('pointermove',e=>{
+  if(!down)return;
+  const pt=mapXY(e);if(!pt)return;
+  send('pointermove',e,pt);send('mousemove',e,pt);
+ });
+ function up(e){
+  if(!down)return;
+  const pt=mapXY(e)||downXY;
+  send('pointerup',e,pt);send('mouseup',e,pt);
+  if(e.type==='pointerup')send('click',e,pt);
+  down=false;downXY=null;
+ }
+ el.addEventListener('pointerup',up);
+ el.addEventListener('pointercancel',e=>{
+  if(!down)return;
+  const pt=mapXY(e)||downXY;
+  send('pointercancel',e,pt);
+  down=false;downXY=null;
+ });
+ el.addEventListener('wheel',e=>{
+  const pt=mapXY(e);if(!pt)return;
+  e.preventDefault();send('wheel',e,pt);
+ },{passive:false});
+})();
+
+$('hinge-angle').onchange=e=>{setHinge(Number(e.target.value),true);sendDeviceThrottled(foldDisplayAngle,true);log('ヒンジ角 '+cfg.settings.hingeAngle+'°（'+foldPosture(cfg.settings.hingeAngle)+'）');};
+ $('fold-thickness').oninput=e=>{cfg.custom.thickness=clamp(Number(e.target.value),4,44);saveCfg();syncFoldUi();renderDevice();sendDevice();};
+ $('fold-hinge-gap').oninput=e=>{cfg.custom.hingeGap=clamp(Number(e.target.value),0,28);saveCfg();syncFoldUi();renderDevice();sendDevice();};
  document.querySelectorAll('[data-posture]').forEach(b=>b.onclick=()=>{
-  setHinge(b.dataset.posture==='closed'?0:b.dataset.posture==='half'?90:180);});
+  animateHinge(b.dataset.posture==='closed'?0:b.dataset.posture==='half'?90:180);});
  $('btn-apply-custom').onclick=()=>{
   if(!hardwareChangeGuard('カスタム構成の変更'))return;
   cfg.custom={id:'custom',name:$('c-name').value||'カスタム機種',maker:$('c-maker').value||'Paa',model:$('c-model').value.trim()||'PAA-CUSTOM',type:$('c-type').value,
@@ -1977,7 +2931,13 @@ function bindPanel(){
    safe:{top:clamp($('c-safe-top').value,0,80),right:0,bottom:clamp($('c-safe-bottom').value,0,80),left:0},
    cpu:$('c-cpu').value||'Paa Silicon',cores:clamp($('c-cores').value,1,64),clock:clamp($('c-clock').value,.5,6),
    gpu:$('c-gpu').value||'Paa GPU',ramGB:clamp($('c-ram').value,1,128),storageGB:clamp($('c-storage').value,1,4096),
-   batteryMah:clamp($('c-battery').value,100,30000),network:$('c-network').value};
+   batteryMah:clamp($('c-battery').value,100,30000),network:$('c-network').value,
+   bezelTop:clamp($('c-bezel-top').value,0,90),bezelBottom:clamp($('c-bezel-bottom').value,0,90),
+   buttons:Object.fromEntries(['power','volup','voldown','action'].map(k=>[k,{
+    show:$('btn-'+k+'-show').checked,side:$('btn-'+k+'-side').value,
+    pos:clamp($('btn-'+k+'-pos').value,0,95),len:clamp($('btn-'+k+'-len').value,24,220)}])),
+   thickness:clamp($('c-thickness').value,4,44),hingeGap:clamp($('c-hinge-gap').value,0,28),
+   foldDisplays:{main:readFoldDisplay('fm'),sub:readFoldDisplay('fs')}};
   cfg.deviceId='custom';delete $('custom-box').dataset.dirtyMachine;saveCfg();syncPanel(true);renderDevice();sendDevice();
   log('カスタム構成を保存・反映: '+cfg.custom.width+'×'+cfg.custom.height+' / RAM '+cfg.custom.ramGB+'GB / '+cfg.custom.storageGB+'GB');
  };
