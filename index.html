@@ -107,6 +107,14 @@
                 <button type="button" id="emuUploadBtn">PaaEmu.htmlとしてアップロード</button>
                 <div id="emuStatus" class="status">準備完了</div>
             </div>
+            <div class="card">
+                <h2>UIカスタマイザーをアップロード</h2>
+                <p>選んだHTMLファイルの中身を、ファイル名に関わらず <strong>paaos-uikasutamaiza.html</strong> として配信します。OS本体は「モデル別プリセット」のos.zip配信と「アップデート配信」の従来方式で扱います。</p>
+                <label>UIカスタマイザーのHTMLファイル</label>
+                <input type="file" id="customizerFile" accept=".html,text/html">
+                <button type="button" id="customizerUploadBtn">paaos-uikasutamaiza.htmlとしてアップロード</button>
+                <div id="customizerStatus" class="status">準備完了</div>
+            </div>
         </section>
         <section class="panel" data-panel="apps">
             <div class="panel-head"><h2>アプリ管理</h2><p>PaaOSアプリの新規登録と既存アプリの更新を行います。</p></div>
@@ -247,7 +255,7 @@
         <label>リフレッシュ(Hz) <input id="pm-refresh" type="number" value="90"></label>
         <label>角丸 <input id="pm-radius" type="number" value="44"></label>
         <label>ベゼル <input id="pm-bezel" type="number" value="11"></label>
-        <label>カメラ <select id="pm-camera"><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="none">なし</option></select></label>
+        <label>カメラ <select id="pm-camera"><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="bezel">ベゼル内カメラ</option><option value="none">なし</option></select></label>
         <label>カメラ位置 <select id="pm-camera-pos"><option value="left">左</option><option value="center" selected>中央</option><option value="right">右</option></select></label>
         <label>カメラ大きさ(px) <input id="pm-camera-size" type="number" value="20"></label>
         <label>上からの距離(px) <input id="pm-camera-offset" type="number" value="12"></label>
@@ -263,6 +271,57 @@
         <label>バッテリー(mAh) <input id="pm-battery" type="number" value="5000"></label>
         <label>ネットワーク <input id="pm-network" value="5G / Wi-Fi 7"></label>
       </div>
+
+      <h3>PaaEmu構成JSONから読み込む</h3>
+      <p>PaaEmuの「構成だけ書き出す／OS＋仮想ディスク込み」で書き出したJSON（.paaemu.json）を選ぶと、同じ数値のまま下の編集欄に入ります。読み込んだだけでは登録されません。編集してから「プリセットを登録」を押してください。OS本体・仮想ディスク・boot/shutdown画像は取り込みません。</p>
+      <div>
+        <label>構成JSONファイル <input id="pm-import-file" type="file" accept=".json,.paaemu,application/json"></label>
+        <button id="pm-import" type="button">構成JSONを読み込んで編集欄へ入れる</button>
+      </div>
+      <div id="pm-fold-fields" style="display:none">
+      <h3>折りたたみ設定</h3>
+      <p>サブ画面（閉じた時・カバー）とメイン画面（開いた時・内側）を別々に設定します。PaaEmuが読む foldDisplays / thickness / hingeGap 形式でPRESETS.jsonへ書き出します。</p>
+      <h4>メイン画面（内側）</h4><div>
+        <label>横(px) <input id="pm-fm-width" type="number" value="768"></label><label>縦(px) <input id="pm-fm-height" type="number" value="882"></label><label>DPI <input id="pm-fm-dpi" type="number" value="420"></label>
+        <label>リフレッシュ(Hz) <input id="pm-fm-refresh" type="number" value="120"></label><label>角丸 <input id="pm-fm-radius" type="number" value="28"></label><label>ベゼル <input id="pm-fm-bezel" type="number" value="10"></label>
+        <label>上ベゼル <input id="pm-fm-bezel-top" type="number" value="10"></label><label>下ベゼル <input id="pm-fm-bezel-bottom" type="number" value="10"></label>
+        <label>カメラ <select id="pm-fm-camera"><option value="none">なし</option><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="bezel">ベゼル内カメラ</option></select></label>
+        <label>カメラ位置 <select id="pm-fm-camera-pos"><option value="left">左</option><option value="center" selected>中央</option><option value="right">右</option></select></label>
+        <label>カメラ大きさ(px) <input id="pm-fm-camera-size" type="number" value="20"></label><label>上からの距離(px) <input id="pm-fm-camera-offset" type="number" value="12"></label>
+        <label>横位置微調整(px) <input id="pm-fm-camera-x" type="number" value="0"></label>
+      </div>
+      <h4>サブ画面（カバー）</h4><div>
+        <label>横(px) <input id="pm-fs-width" type="number" value="384"></label><label>縦(px) <input id="pm-fs-height" type="number" value="882"></label><label>DPI <input id="pm-fs-dpi" type="number" value="420"></label>
+        <label>リフレッシュ(Hz) <input id="pm-fs-refresh" type="number" value="120"></label><label>角丸 <input id="pm-fs-radius" type="number" value="36"></label><label>ベゼル <input id="pm-fs-bezel" type="number" value="10"></label>
+        <label>上ベゼル <input id="pm-fs-bezel-top" type="number" value="10"></label><label>下ベゼル <input id="pm-fs-bezel-bottom" type="number" value="10"></label>
+        <label>カメラ <select id="pm-fs-camera"><option value="none">なし</option><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="bezel">ベゼル内カメラ</option></select></label>
+        <label>カメラ位置 <select id="pm-fs-camera-pos"><option value="left">左</option><option value="center" selected>中央</option><option value="right">右</option></select></label>
+        <label>カメラ大きさ(px) <input id="pm-fs-camera-size" type="number" value="16"></label><label>上からの距離(px) <input id="pm-fs-camera-offset" type="number" value="12"></label>
+        <label>横位置微調整(px) <input id="pm-fs-camera-x" type="number" value="0"></label>
+      </div>
+      <div>
+        <label>本体の厚み(px) <input id="pm-thickness" type="number" min="4" max="44" value="18"></label>
+        <label>ヒンジ幅(px) <input id="pm-hinge-gap" type="number" min="0" max="28" value="6"></label>
+      </div>
+      </div>
+      <h3>上下ベゼル・物理ボタン</h3>
+      <div>
+        <label>上ベゼル(px) <input id="pm-bezel-top" type="number" value="11"></label>
+        <label>下ベゼル(px) <input id="pm-bezel-bottom" type="number" value="11"></label>
+      </div>
+      <div><label><input type="checkbox" id="pm-btn-power-show" checked> 電源ボタンを表示</label>
+        <label>電源 側 <select id="pm-btn-power-side"><option value="left">左</option><option value="right" selected>右</option><option value="top">上</option><option value="bottom">下</option></select></label>
+        <label>電源 位置(%) <input id="pm-btn-power-pos" type="number" value="36"></label>
+        <label>電源 長さ(px) <input id="pm-btn-power-len" type="number" value="112"></label></div><div><label><input type="checkbox" id="pm-btn-volup-show" checked> 音量＋ボタンを表示</label>
+        <label>音量＋ 側 <select id="pm-btn-volup-side"><option value="left">左</option><option value="right" selected>右</option><option value="top">上</option><option value="bottom">下</option></select></label>
+        <label>音量＋ 位置(%) <input id="pm-btn-volup-pos" type="number" value="13"></label>
+        <label>音量＋ 長さ(px) <input id="pm-btn-volup-len" type="number" value="72"></label></div><div><label><input type="checkbox" id="pm-btn-voldown-show" checked> 音量−ボタンを表示</label>
+        <label>音量− 側 <select id="pm-btn-voldown-side"><option value="left">左</option><option value="right" selected>右</option><option value="top">上</option><option value="bottom">下</option></select></label>
+        <label>音量− 位置(%) <input id="pm-btn-voldown-pos" type="number" value="24"></label>
+        <label>音量− 長さ(px) <input id="pm-btn-voldown-len" type="number" value="72"></label></div><div><label><input type="checkbox" id="pm-btn-action-show" checked> アクションボタンを表示</label>
+        <label>アクション 側 <select id="pm-btn-action-side"><option value="left" selected>左</option><option value="right">右</option><option value="top">上</option><option value="bottom">下</option></select></label>
+        <label>アクション 位置(%) <input id="pm-btn-action-pos" type="number" value="58"></label>
+        <label>アクション 長さ(px) <input id="pm-btn-action-len" type="number" value="64"></label></div>
       <p>
         <button id="pm-add" type="button">プリセットを登録</button>
         <button id="pm-export" type="button">PRESETS.jsonを書き出す</button>
@@ -1057,7 +1116,112 @@
         </script>
     <script>
     (function(){
-      var presets=[], editingModel=null, shaCache={}, $=function(id){return document.getElementById(id);};
+      var presets=[], editingModel=null, importedExtra=null, shaCache={}, $=function(id){return document.getElementById(id);};
+      var FOLD_DEFAULTS={main:{width:768,height:882,dpi:420,refreshRate:120,radius:28,bezel:10,bezelTop:10,bezelBottom:10,camera:'punch',cameraPos:'center',cameraSize:20,cameraOffset:12,cameraX:0},
+        sub:{width:384,height:882,dpi:420,refreshRate:120,radius:36,bezel:10,bezelTop:10,bezelBottom:10,camera:'punch',cameraPos:'center',cameraSize:16,cameraOffset:12,cameraX:0}};
+      var BUTTON_DEFAULTS={power:{show:true,side:'right',pos:36,len:112},volup:{show:true,side:'right',pos:13,len:72},
+        voldown:{show:true,side:'right',pos:24,len:72},action:{show:true,side:'left',pos:58,len:64}};
+      /* PaaEmu内蔵プリセット（構成JSONでdeviceIdが内蔵機種の時の解決用。PaaEmu.htmlのPRESETSと同値） */
+      var BUILTIN={ 'entry-phone':{model:'PAA-ENTRYPHONE',name:'エントリースマホ',maker:'Paa',type:'phone',width:360,height:800,dpr:2,refreshRate:60,radius:36,bezel:13,camera:'teardrop',dpi:320,cpu:'Paa Silicon E1',cores:8,clock:2.0,gpu:'Paa GPU E',ramGB:4,storageGB:64,batteryMah:5000,network:'4G / Wi-Fi 6'},
+        'mid-phone':{model:'PAA-MIDPHONE',name:'ミドルスマホ',maker:'Paa',type:'phone',width:412,height:915,dpr:2.5,dpi:420,refreshRate:90,radius:44,bezel:11,camera:'punch',cpu:'Paa Silicon M1',cores:8,clock:2.6,gpu:'Paa GPU M',ramGB:8,storageGB:128,batteryMah:5000,network:'5G / Wi-Fi 6'},
+        'high-phone':{model:'PAA-HIGHPHONE',name:'ハイエンドスマホ',maker:'Paa',type:'phone',width:440,height:956,dpr:3,dpi:480,refreshRate:120,radius:52,bezel:10,camera:'punch',cpu:'Paa Silicon X1',cores:8,clock:3.4,gpu:'Paa GPU X',ramGB:12,storageGB:256,batteryMah:5400,network:'5G / Wi-Fi 7'},
+        'high-tablet':{model:'PAA-HIGHTABLET',name:'ハイエンドタブレット',maker:'Paa',type:'tablet',width:820,height:1180,dpr:2,refreshRate:120,radius:30,bezel:12,camera:'none',dpi:264,cpu:'Paa Silicon X1',cores:10,clock:3.4,gpu:'Paa GPU X',ramGB:16,storageGB:512,batteryMah:10000,network:'5G / Wi-Fi 7'}};
+      function escHtml(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+      function num(id,fallback){var v=parseFloat($(id).value);return isNaN(v)?fallback:v;}
+      function syncFoldFields(){$('pm-fold-fields').style.display=$('pm-type').value==='fold'?'block':'none';}
+      function fillDisplay(pre,d){
+        d=Object.assign({},pre==='pm-fm'?FOLD_DEFAULTS.main:FOLD_DEFAULTS.sub,d||{});
+        $(pre+'-width').value=d.width;$(pre+'-height').value=d.height;$(pre+'-dpi').value=d.dpi;
+        $(pre+'-refresh').value=d.refreshRate;$(pre+'-radius').value=d.radius;$(pre+'-bezel').value=d.bezel;
+        $(pre+'-bezel-top').value=d.bezelTop==null?d.bezel:d.bezelTop;
+        $(pre+'-bezel-bottom').value=d.bezelBottom==null?d.bezel:d.bezelBottom;
+        $(pre+'-camera').value=d.camera||'punch';$(pre+'-camera-pos').value=d.cameraPos||'center';
+        $(pre+'-camera-size').value=d.cameraSize==null?20:d.cameraSize;
+        $(pre+'-camera-offset').value=d.cameraOffset==null?12:d.cameraOffset;
+        $(pre+'-camera-x').value=d.cameraX||0;
+      }
+      function readDisplay(pre){
+        return {width:num(pre+'-width',0),height:num(pre+'-height',0),dpi:num(pre+'-dpi',420),
+          refreshRate:num(pre+'-refresh',120),radius:num(pre+'-radius',0),bezel:num(pre+'-bezel',0),
+          bezelTop:num(pre+'-bezel-top',0),bezelBottom:num(pre+'-bezel-bottom',0),
+          camera:$(pre+'-camera').value,cameraPos:$(pre+'-camera-pos').value,
+          cameraSize:num(pre+'-camera-size',20),cameraOffset:num(pre+'-camera-offset',12),cameraX:num(pre+'-camera-x',0)};
+      }
+      function fillButtons(buttons){
+        buttons=buttons||{};
+        Object.keys(BUTTON_DEFAULTS).forEach(function(k){
+          var b=Object.assign({},BUTTON_DEFAULTS[k],buttons[k]||{});
+          $('pm-btn-'+k+'-show').checked=b.show!==false;
+          $('pm-btn-'+k+'-side').value=b.side||'right';
+          $('pm-btn-'+k+'-pos').value=b.pos;$('pm-btn-'+k+'-len').value=b.len;
+        });
+      }
+      function readButtons(){
+        var out={};
+        Object.keys(BUTTON_DEFAULTS).forEach(function(k){
+          out[k]={show:$('pm-btn-'+k+'-show').checked,side:$('pm-btn-'+k+'-side').value,
+            pos:num('pm-btn-'+k+'-pos',BUTTON_DEFAULTS[k].pos),len:num('pm-btn-'+k+'-len',BUTTON_DEFAULTS[k].len)};
+        });
+        return out;
+      }
+      function fillForm(p){
+        $('pm-model').value=p.model||'';$('pm-name').value=p.name||'';$('pm-maker').value=p.maker||'Paa';
+        $('pm-type').value=p.type||'phone';$('pm-width').value=p.width;$('pm-height').value=p.height;
+        $('pm-dpi').value=p.dpi==null?420:p.dpi;$('pm-dpr').value=p.dpr==null?2.5:p.dpr;
+        $('pm-refresh').value=p.refreshRate==null?90:p.refreshRate;
+        $('pm-radius').value=p.radius==null?44:p.radius;$('pm-bezel').value=p.bezel==null?11:p.bezel;
+        $('pm-bezel-top').value=p.bezelTop==null?(p.bezel==null?11:p.bezel):p.bezelTop;
+        $('pm-bezel-bottom').value=p.bezelBottom==null?(p.bezel==null?11:p.bezel):p.bezelBottom;
+        $('pm-camera').value=p.camera||'punch';
+        $('pm-camera-pos').value=p.cameraPos||'center';$('pm-camera-size').value=p.cameraSize==null?20:p.cameraSize;
+        $('pm-camera-offset').value=p.cameraOffset==null?12:p.cameraOffset;$('pm-camera-x').value=p.cameraX||0;
+        $('pm-safe-top').value=p.safe?p.safe.top:0;$('pm-safe-bottom').value=p.safe?p.safe.bottom:0;
+        $('pm-cpu').value=p.cpu||'';$('pm-cores').value=p.cores;$('pm-clock').value=p.clock;
+        $('pm-gpu').value=p.gpu||'';$('pm-ram').value=p.ramGB;$('pm-storage').value=p.storageGB;
+        $('pm-battery').value=p.batteryMah;$('pm-network').value=p.network||'';
+        var fd=p.foldDisplays||{};
+        fillDisplay('pm-fm',fd.main);fillDisplay('pm-fs',fd.sub);
+        $('pm-thickness').value=p.thickness==null?18:p.thickness;
+        $('pm-hinge-gap').value=p.hingeGap==null?6:p.hingeGap;
+        fillButtons(p.buttons);
+        syncFoldFields();
+      }
+      $('pm-type').addEventListener('change',syncFoldFields);
+      syncFoldFields();
+      /* PaaEmu構成書き出しJSON → 編集欄へ（即登録はしない） */
+      $('pm-import').onclick=function(){
+        var f=$('pm-import-file').files[0];
+        if(!f){status('構成JSONファイルを選んでください');return;}
+        f.text().then(function(text){
+          var data=JSON.parse(text), dev=null, note='';
+          if(data&&data.format==='paaemu-config'&&data.config){
+            var cfg=data.config;
+            if(cfg.deviceId&&cfg.deviceId!=='custom'&&BUILTIN[cfg.deviceId]){
+              dev=Object.assign({},BUILTIN[cfg.deviceId]);
+              note='内蔵機種（'+cfg.deviceId+'）の構成のため、PaaEmu内蔵プリセットの数値を入れました。';
+            }else{
+              dev=cfg.custom||null;
+            }
+            if(data.machineName&&dev&&!dev.name)dev.name=data.machineName;
+          }else if(data&&data.config&&data.config.custom){
+            dev=data.config.custom;
+          }else if(data&&data.custom&&data.custom.width){
+            dev=data.custom;
+          }else if(data&&data.width&&data.height){
+            dev=data; /* プリセット1件・機種オブジェクトそのもの */
+          }
+          if(!dev||dev.width==null||dev.height==null)throw new Error('PaaEmu構成JSONとして読めませんでした（config.customが見つかりません）');
+          importedExtra=JSON.parse(JSON.stringify(dev));
+          delete importedExtra.id;
+          fillForm(dev);
+          var existing=presets.findIndex(function(x){return x.model===dev.model;});
+          editingModel=existing>=0?dev.model:null;
+          $('pm-add').textContent=existing>=0?'編集を更新してGitHubへ登録':'プリセットを登録';
+          if(dev.model)$('pm-os-model').value=dev.model;
+          status('構成JSONを読み込みました: '+(dev.model||'')+' '+(dev.name||'')+'。同じ数値で編集欄に入っています。編集してから登録してください。'
+            +(existing>=0?'（同じモデルの登録済みプリセットを更新します）':'')+note);
+        }).catch(function(e){status('構成JSONの読み込み失敗: '+e.message);});
+      };
       var REPO='PaaPaaSeizin/paaosstore';
       function token(){ var t=document.getElementById('token'); return t?t.value.trim():''; }
       function status(m){ $('pm-status').textContent=m; }
@@ -1066,7 +1230,8 @@
         var hits=presets.filter(function(p){return !q||p.model.toLowerCase().indexOf(q)>=0||p.name.toLowerCase().indexOf(q)>=0;});
         $('preset-list').innerHTML = hits.length ? hits.map(function(p){
           var i=presets.indexOf(p);
-          return '<div><b>'+p.model+'</b> — '+p.name+' ('+p.width+'×'+p.height+' / '+p.refreshRate+'Hz / RAM '+p.ramGB+'GB / '+p.storageGB+'GB / '+p.cpu+') '
+          var foldInfo=(p.type==='fold'&&p.foldDisplays)?' / 折りたたみ メイン'+p.foldDisplays.main.width+'×'+p.foldDisplays.main.height+'・サブ'+p.foldDisplays.sub.width+'×'+p.foldDisplays.sub.height+'・厚み'+(p.thickness==null?18:p.thickness)+'px・ヒンジ幅'+(p.hingeGap==null?6:p.hingeGap)+'px':'';
+          return '<div><b>'+escHtml(p.model)+'</b> — '+escHtml(p.name)+' ('+p.width+'×'+p.height+' / '+p.refreshRate+'Hz / RAM '+p.ramGB+'GB / '+p.storageGB+'GB / '+escHtml(p.cpu)+foldInfo+') '
             +'<button type="button" data-pm-edit="'+i+'">編集</button> '
             +'<button type="button" data-pm-del="'+i+'">削除</button></div>';
         }).join('') : '該当するプリセットがありません';
@@ -1079,16 +1244,8 @@
         document.querySelectorAll('[data-pm-edit]').forEach(function(b){
           b.onclick=function(){
             var p=presets[+b.dataset.pmEdit];
-            $('pm-model').value=p.model;$('pm-name').value=p.name;$('pm-maker').value=p.maker||'Paa';
-            $('pm-type').value=p.type;$('pm-width').value=p.width;$('pm-height').value=p.height;
-            $('pm-dpi').value=p.dpi;$('pm-dpr').value=p.dpr;$('pm-refresh').value=p.refreshRate;
-            $('pm-radius').value=p.radius;$('pm-bezel').value=p.bezel;$('pm-camera').value=p.camera;
-            $('pm-camera-pos').value=p.cameraPos||'center';$('pm-camera-size').value=p.cameraSize||20;
-            $('pm-camera-offset').value=p.cameraOffset==null?12:p.cameraOffset;$('pm-camera-x').value=p.cameraX||0;
-            $('pm-safe-top').value=p.safe?p.safe.top:0;$('pm-safe-bottom').value=p.safe?p.safe.bottom:0;
-            $('pm-cpu').value=p.cpu;$('pm-cores').value=p.cores;$('pm-clock').value=p.clock;
-            $('pm-gpu').value=p.gpu;$('pm-ram').value=p.ramGB;$('pm-storage').value=p.storageGB;
-            $('pm-battery').value=p.batteryMah;$('pm-network').value=p.network||'';
+            importedExtra=null;
+            fillForm(p);
             $('pm-os-model').value=p.model; editingModel=p.model; $('pm-add').textContent='編集を更新してGitHubへ登録';
             status('編集中: '+p.model);
           };
@@ -1102,18 +1259,28 @@
       $('pm-add').onclick=function(){
         var model=$('pm-model').value.trim(), name=$('pm-name').value.trim();
         if(!model||!name){status('モデルと機種名は必須です');return;}
-        var p={model:model,name:name,maker:$('pm-maker').value||'Paa',type:$('pm-type').value,
+        var baseIdx=presets.findIndex(function(x){return x.model===(editingModel||model);});
+        var p=Object.assign({},baseIdx>=0?presets[baseIdx]:{},importedExtra||{});
+        delete p.id;
+        Object.assign(p,{model:model,name:name,maker:$('pm-maker').value||'Paa',type:$('pm-type').value,
           width:+$('pm-width').value,height:+$('pm-height').value,dpi:+$('pm-dpi').value,dpr:+$('pm-dpr').value,
           refreshRate:+$('pm-refresh').value,radius:+$('pm-radius').value,bezel:+$('pm-bezel').value,
+          bezelTop:num('pm-bezel-top',11),bezelBottom:num('pm-bezel-bottom',11),
           camera:$('pm-camera').value,cameraPos:$('pm-camera-pos').value,cameraSize:+$('pm-camera-size').value,
           cameraOffset:+$('pm-camera-offset').value,cameraX:+$('pm-camera-x').value,
           cpu:$('pm-cpu').value,cores:+$('pm-cores').value,clock:+$('pm-clock').value,gpu:$('pm-gpu').value,
           ramGB:+$('pm-ram').value,storageGB:+$('pm-storage').value,batteryMah:+$('pm-battery').value,
-          network:$('pm-network').value,
-          safe:{top:+$('pm-safe-top').value,right:0,bottom:+$('pm-safe-bottom').value,left:0}};
+          network:$('pm-network').value,buttons:readButtons(),
+          safe:Object.assign({},p.safe||{},{top:+$('pm-safe-top').value,bottom:+$('pm-safe-bottom').value})});
+        if(p.safe.right==null)p.safe.right=0;
+        if(p.safe.left==null)p.safe.left=0;
+        if(p.type==='fold'){
+          p.foldDisplays={main:readDisplay('pm-fm'),sub:readDisplay('pm-fs')};
+          p.thickness=num('pm-thickness',18);p.hingeGap=num('pm-hinge-gap',6);
+        }
         var i=presets.findIndex(function(x){return x.model===(editingModel||model);});
         if(i>=0)presets[i]=p;else presets.push(p);
-        editingModel=null; $('pm-add').textContent='プリセットを登録';
+        editingModel=null; importedExtra=null; $('pm-add').textContent='プリセットを登録';
         render();status('登録中… GitHubへpushしています: '+model);
         putFile('presets/PRESETS.json',text64(JSON.stringify(presets,null,2)),'プリセット登録: '+model)
           .then(function(){status('GitHubに登録しました: '+model);})
@@ -1327,6 +1494,29 @@
           btn.disabled=false;
           setTimeout(function(){ bar.style.display='none'; fill.style.width='0%'; },600);
         }
+      });
+      $('customizerUploadBtn').addEventListener('click',async function(){
+        var c=cfg(), file=$('customizerFile').files[0], btn=$('customizerUploadBtn');
+        if(!c.token){ setStatus($('customizerStatus'),'GitHubトークンが未設定です。「設定」カテゴリで入力してください。','error'); return; }
+        if(!file){ setStatus($('customizerStatus'),'アップロードするHTMLファイルを選んでください。','error'); return; }
+        if(!confirm('「'+file.name+'」（'+fmtSize(file.size)+'）を paaos-uikasutamaiza.html として配信します。\n現在配信中の同名ファイルは上書きされます。よろしいですか？')) return;
+        btn.disabled=true;
+        try{
+          setStatus($('customizerStatus'),'現在のpaaos-uikasutamaiza.htmlを確認しています…');
+          var metaRes=await fetch('https://api.github.com/repos/'+c.owner+'/'+c.name+'/contents/paaos-uikasutamaiza.html?ref='+encodeURIComponent(c.branch)+'&t='+Date.now(),{headers:headers(c)});
+          var meta=metaRes.ok?await metaRes.json():(metaRes.status===404?null:null);
+          if(!metaRes.ok&&metaRes.status!==404) throw new Error('GitHub APIエラー（'+metaRes.status+'）');
+          var content=await fileToBase64(file);
+          var body={message:'UIカスタマイザーを更新（管理画面から配信）',content:content,branch:c.branch};
+          if(meta&&meta.sha) body.sha=meta.sha;
+          var res=await fetch('https://api.github.com/repos/'+c.owner+'/'+c.name+'/contents/paaos-uikasutamaiza.html',{
+            method:'PUT',headers:Object.assign({'Content-Type':'application/json'},headers(c)),body:JSON.stringify(body)});
+          var data=await res.json().catch(function(){return {};});
+          if(!res.ok) throw new Error((data&&data.message)?data.message:('GitHub APIエラー（'+res.status+'）'));
+          setStatus($('customizerStatus'),'アップロード完了。配信URL：https://'+c.owner.toLowerCase()+'.github.io/'+c.name+'/paaos-uikasutamaiza.html（反映まで少し時間がかかる場合があります）','success');
+        }catch(e){
+          setStatus($('customizerStatus'),'アップロードに失敗しました：'+e.message,'error');
+        }finally{ btn.disabled=false; }
       });
       document.addEventListener('DOMContentLoaded',refreshHome);
       if(document.readyState!=='loading') refreshHome();
