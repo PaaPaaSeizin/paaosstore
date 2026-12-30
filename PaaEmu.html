@@ -445,7 +445,7 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
 
     <div class="group">
       <h3>アップデート</h3>
-      <label class="check-row"><input type="checkbox" id="auto-update"><span>アップデートを自動で選別・配信する<small>モデル専用OSを優先し、無ければ共通OS（Generic）を使います。手で選んだOSは上書きしません。</small></span></label>
+      <label class="check-row"><input type="checkbox" id="auto-update" checked><span>アップデートを自動で選別・配信する（既定ON）<small>モデル専用OSを優先し、無ければ共通OS（Generic）を使います。手で選んだOSは上書きしません。</small></span></label>
       <p class="hint">従来のハードウェア＋OS合体向けアップデート（UPINFO方式）を使う場合だけ、こちらから取得してください。</p>
       <button class="btn" id="btn-store-legacy">従来方式で取得</button>
     </div>
@@ -911,14 +911,17 @@ const DEFAULT_BUTTONS={power:{show:true,side:'right',pos:36,len:112},volup:{show
 const DEFAULT_CUSTOM=Object.assign({},PRESETS[1],{id:'custom',name:'カスタム機種',foldState:'open',foldDisplays:structuredClone(DEFAULT_FOLD_DISPLAYS),thickness:18,hingeGap:6,bezelTop:11,bezelBottom:11,buttons:structuredClone(DEFAULT_BUTTONS)});
 function defaultConfig(){return{
  version:1,deviceId:'mid-phone',custom:structuredClone(DEFAULT_CUSTOM),zoom:'fit',
- os:{kind:'none',name:'',version:'',provider:'PaaPaaSeizin',build:'',url:'',filename:'',savedAt:0,deliveryMode:'model'},
- uefi:{bootSeconds:5,showLog:true,fastBoot:false,bootOrder:'internal',autoUpdate:false},
+ os:{kind:'none',name:'',version:'',provider:'PaaPaaSeizin',build:'',url:'',filename:'',path:'',savedAt:0,deliveryMode:'model'},
+ uefi:{bootSeconds:5,showLog:true,fastBoot:false,bootOrder:'internal',autoUpdate:true},
  storage:{mode:'virtual',profile:'default',hostName:''},
  settings:{brightness:.85,volume:.7,muted:false,orientation:'portrait',rotation:0,battery:86,charging:false,charger:'none',batteryHealth:'good',hingeAngle:180,liveEditMode:false},
  bootGif:{source:'store',url:STORE_RAW+'boot.gif',name:''}
 };}
 function normalizeCfg(c){c=Object.assign(defaultConfig(),c||{});
  c.uefi=Object.assign(defaultConfig().uefi,c.uefi);c.storage=Object.assign(defaultConfig().storage,c.storage);
+ /* 自動アップデートは既定ON。旧既定OFFで保存された構成も一度だけONへ移行する
+    （移行後は手でOFFにすればそのまま維持。手で選んだOSは自動更新対象外） */
+ if(!c.uefi.autoUpdateDefaultV2){c.uefi.autoUpdate=true;c.uefi.autoUpdateDefaultV2=true;}
  c.settings=Object.assign(defaultConfig().settings,c.settings);c.os=Object.assign(defaultConfig().os,c.os);
  c.bootGif=Object.assign(defaultConfig().bootGif,c.bootGif);c.custom=Object.assign(structuredClone(DEFAULT_CUSTOM),c.custom);
  c.custom.cameraX=clamp(c.custom.cameraX==null?0:c.custom.cameraX,-160,160);
@@ -1217,7 +1220,7 @@ async function installOS(blob,meta={},opts={}){
  const text=await html.slice(0,200000).text();const guessed=guessOsMeta(text,meta.filename||meta.name);
  const newOs={kind:meta.kind||'file',name:meta.name||guessed.name||'PaaOS',version:meta.version||guessed.version||'',
   provider:meta.provider||'PaaPaaSeizin',build:meta.build||'',url:meta.url||'',filename:meta.filename||'',
-  savedAt:Date.now(),deliveryMode:meta.deliveryMode||cfg.os.deliveryMode||'model'};
+  savedAt:Date.now(),path:meta.path||'',deliveryMode:meta.deliveryMode||(meta.kind==='store'?'model':'local')};
  await kvSet(osKey(),new Blob([html],{type:'text/html'}));
  cfg.os=newOs;
  saveCfg();refreshOsStatus();
@@ -1227,44 +1230,127 @@ async function installOS(blob,meta={},opts={}){
  else if(Power.state==='booting')log('起動中のため、新しいOSは次回起動から反映されます');
  return cfg.os;
 }
+/* ---- モデル別配信（UPINFO delivery）の解決 ----
+   UPINFO.json の delivery.versions に複数バージョン（Glide/Watch/TV等）を並べ、
+   自分のモデルと照らし合わせて合ったモデルの場所から取る。
+   形式:
+   delivery:{versions:[
+     {name:'PaaOS Glide',version:'3.5',versionDir:'PaaOS Glide 3.5',
+      types:['phone','fold','tablet'],models:['PAA-P-190','PAA-P-F90'],
+      modelPattern:'PaaOS Glide 3.5/{model}/os.zip',generic:'PaaOS Glide 3.5/Generic/os.zip'},
+     {name:'Paa Watch OS',version:'1.5',versionDir:'Paa Watch OS 1.5',
+      types:['watch'],models:['PAA-W-100'],modelPattern:'Paa Watch OS 1.5/{model}/os.zip',
+      generic:'Paa Watch OS 1.5/Generic/os.zip'}],
+    fallback:'generic',autoSelectByModel:true,presets:'presets/PRESETS.json'}
+   旧形式（delivery.versionDir 単一）も読むが、単一だと後から登録した
+   バージョンで上書きされ他モデルが辿れないため、管理画面は versions へ
+   マージして書き出すこと。types が無い旧形式は versionDir 名から推定する。 */
+function deliveryEntries(info){
+ const d=(info&&info.delivery)||{};const out=[];
+ const push=(e,legacySingle)=>{
+  if(!e||typeof e!=='object')return;
+  const dir=e.versionDir||e.dir||'';
+  const pattern=e.modelPattern||(dir?dir+'/{model}/os.zip':'');
+  const generic=e.generic||(dir?dir+'/Generic/os.zip':'');
+  if(!pattern&&!generic&&!e.models)return;
+  let types=Array.isArray(e.types)?e.types.slice():(e.type?[e.type]:[]);
+  if(!types.length){
+   const hint=String(e.name||dir).toLowerCase();
+   if(/watch/.test(hint))types=['watch'];
+   else if(/\btv\b|television/.test(hint))types=['tv'];
+   else if(/glide|phone|paaos/.test(hint))types=['phone','fold','tablet'];
+  }
+  out.push({name:e.name||dir,version:e.version||(legacySingle?dir:(info&&info.version)||''),
+   versionDir:dir,types,models:Array.isArray(e.models)?e.models.slice():[],
+   modelPaths:(e.modelPaths&&typeof e.modelPaths==='object')?e.modelPaths:{},
+   modelPattern:pattern,generic,legacySingle:!!legacySingle});
+ };
+ if(Array.isArray(d.versions))d.versions.forEach(e=>push(e,false));
+ if(d.models&&typeof d.models==='object'&&!Array.isArray(d.models)){
+  Object.keys(d.models).forEach(model=>{
+   const m=d.models[model]||{};
+   push({name:m.name,version:m.version,versionDir:m.versionDir||m.dir,types:m.types,
+    models:[model],modelPaths:{[model]:m.path||m.url||''},
+    modelPattern:m.modelPattern,generic:m.generic},false);
+  });
+ }
+ if(!out.length&&(d.versionDir||d.modelPattern||d.generic))push(d,true);
+ return out;
+}
+function resolveDeliveryCandidates(info,model,type){
+ /* 戻り値: [{path,entry,kind:'model'|'generic'}] を優先順に。
+    1) モデル名が一致するバージョンのモデル専用OS
+    2) タイプが一致するバージョンのモデル専用OS（未登録でも置いてあれば拾う）
+    3) 一致したバージョンのGeneric
+    モデルもタイプも合わないバージョン（例: スマホにWatch用）は見に行かない。 */
+ const entries=deliveryEntries(info);
+ const exact=entries.filter(e=>model&&(e.models.includes(model)||e.modelPaths[model]));
+ const typed=entries.filter(e=>!exact.includes(e)&&type&&e.types.includes(type));
+ const matched=exact.concat(typed);
+ const out=[];const seen=new Set();
+ const add=(path,entry,kind)=>{if(path&&!seen.has(path)){seen.add(path);out.push({path,entry,kind});}};
+ const modelPath=e=>model?(e.modelPaths[model]||(e.modelPattern?e.modelPattern.replace('{model}',model):'')):'';
+ matched.forEach(e=>add(modelPath(e),e,'model'));
+ matched.forEach(e=>add(e.generic,e,'generic'));
+ return {entries,matched,candidates:out};
+}
+async function fetchUpinfo(){
+ const r=await fetch(STORE_RAW+'UPINFO.json',{cache:'no-cache'});
+ if(!r.ok)throw new Error('UPINFO取得失敗 HTTP '+r.status);
+ return await r.json();
+}
 async function checkAutoUpdate(){
- /* モデルを自動選別してアップデートを配信する（手で選ばせない） */
+ /* UPINFOのバージョン情報を見て、自分のモデルに合った配信だけを自動選別する */
  try{
-  const r=await fetch(STORE_RAW+'UPINFO.json',{cache:'no-cache'});
-  if(!r.ok)return;
-  const info=await r.json();
-  if(info.version&&cfg.os.version&&info.version!==cfg.os.version){
-   log('アップデート検出: '+cfg.os.version+' → '+info.version+'（モデル: '+(device().model||'Generic')+'）');
-   /* 互換性: 従来方式OSには従来方式のアプデだけ。新方式は来ない */
-   await fetchStoreOS(cfg.os.deliveryMode==='legacy');
+  const info=await fetchUpinfo();
+  const model=device().model||'',type=device().type||'';
+  const {matched}=resolveDeliveryCandidates(info,model,type);
+  const entry=matched[0];
+  if(entry){
+   const sameVersion=entry.version&&cfg.os.version&&entry.version===cfg.os.version;
+   const samePath=!cfg.os.path||!model||cfg.os.path.includes('/'+model+'/')||cfg.os.path.endsWith('/Generic/os.zip');
+   if(sameVersion&&samePath)return;
+   log('アップデート検出: '+(cfg.os.version||'(なし)')+' → '+entry.version+'（'+entry.name+' / モデル: '+(model||'Generic')+'）');
+   await fetchStoreOS(false,false);
+   return;
+  }
+  /* モデル別配信に該当が無い場合だけ、従来方式OSの互換として従来方式を見る。
+     ウォッチ/TV等へスマホ向け従来OSは被せない */
+  const legacyFallback=cfg.os.deliveryMode==='legacy'&&['phone','fold','tablet'].includes(type);
+  if(legacyFallback&&info.version&&cfg.os.version&&info.version!==cfg.os.version){
+   log('アップデート検出（従来方式）: '+cfg.os.version+' → '+info.version);
+   await fetchStoreOS(true,false);
   }
  }catch(e){}
 }
-async function fetchStoreOS(legacyOnly){
- /* 配信構造: <バージョン>/<モデル>/os.zip → <バージョン>/Generic/os.zip → UPINFO */
- if(!legacyOnly)try{
-  const infoRes0=await fetch(STORE_RAW+'UPINFO.json',{cache:'no-cache'});
-  if(infoRes0.ok){
-   const info0=await infoRes0.json();
-   const ver=String(info0.version||'').replace(/^PG\./,'').replace(/\.\d+\.R$/,'');
-   const dir=(info0.delivery&&info0.delivery.versionDir)||('PaaOS Glide '+ver);
-   const model=device().model||'';
-   const candidates=model?[dir+'/'+model+'/os.zip',dir+'/Generic/os.zip']:[dir+'/Generic/os.zip'];
-   for(const path of candidates){
-    const r=await fetch(STORE_RAW+path.split('/').map(encodeURIComponent).join('/'),{cache:'no-cache'}).catch(()=>null);
-    if(r&&r.ok){
-     log('モデル別OSを取得: '+path);
-     await installOS(await r.blob(),{kind:'store',name:dir,version:info0.version,filename:'os.zip',url:STORE_RAW+path,deliveryMode:'model'});
-     return;
-    }
+async function fetchStoreOS(legacyOnly,allowLegacyFallback){
+ /* 配信構造: UPINFO delivery.versions の中から自分のモデル/タイプに合う
+    バージョンを選び、<versionDir>/<model>/os.zip → 同バージョンのGeneric。
+    対応モデル登録済みなのに黙って従来方式や別タイプ用OSを拾うことはしない */
+ const model=device().model||'',type=device().type||'';
+ if(!legacyOnly){
+  const info=await fetchUpinfo();
+  const {entries,matched,candidates}=resolveDeliveryCandidates(info,model,type);
+  for(const c of candidates){
+   const r=await fetch(STORE_RAW+c.path.split('/').map(encodeURIComponent).join('/'),{cache:'no-cache'}).catch(()=>null);
+   if(r&&r.ok){
+    log('モデル別OSを取得: '+c.path+'（'+c.entry.name+' '+c.entry.version+'）');
+    await installOS(await r.blob(),{kind:'store',name:c.entry.name,version:c.entry.version,
+     filename:'os.zip',url:STORE_RAW+c.path,path:c.path,deliveryMode:'model'});
+    return;
    }
   }
- }catch(e){}
- const model=device().model||'';
+  if(!allowLegacyFallback){
+   const avail=entries.map(e=>e.versionDir+(e.models.length?'['+e.models.join(',')+']':'')).join(' / ')||'(delivery未登録)';
+   throw new Error(matched.length
+    ?'モデル専用OS'+(model?'（'+model+'）':'')+'も共通OS（Generic）も未配信です。UPINFOの配信先: '+avail+'。従来方式は自動では取得しません（必要な場合は「従来方式で取得」）'
+    :'UPINFOのモデル別配信に、モデル'+(model?'「'+model+'」':'')+'／タイプ「'+type+'」に合うバージョンがありません。UPINFOの配信先: '+avail+'。管理画面でこのモデルのos.zipを配信し、UPINFOのdelivery.versionsへ登録してください');
+  }
+ }
  log('paaosstoreを確認中…'+(model?'（モデル: '+model+'）':''));
  let infoRes=model?await fetch(STORE_RAW+'UPINFO-'+encodeURIComponent(model)+'.json',{cache:'no-cache'}).catch(()=>null):null;
  if(!infoRes||!infoRes.ok){
-  if(model)log('モデル専用OSが無いため、共通OSを取得します');
+  if(model)log('モデル専用UPINFOが無いため、共通UPINFOを取得します');
   infoRes=await fetch(STORE_RAW+'UPINFO.json',{cache:'no-cache'});
  }
  if(!infoRes.ok)throw new Error('UPINFO取得失敗 HTTP '+infoRes.status);
@@ -1274,7 +1360,7 @@ async function fetchStoreOS(legacyOnly){
  if(!zipRes.ok)throw new Error('OS取得失敗 HTTP '+zipRes.status);
  const blob=await zipRes.blob();
  await installOS(blob,{kind:'store',name:String(info.filename).replace(/^UP_/,'').replace(/\.zip$/i,''),
-  version:info.version,filename:info.filename,url:STORE_RAW+encodeURIComponent(info.filename),deliveryMode:'legacy'});
+  version:info.version,filename:info.filename,url:STORE_RAW+encodeURIComponent(info.filename),path:info.filename,deliveryMode:'legacy'});
 }
 async function refreshOsStatus(){
  const blob=await kvGet(osKey()).catch(()=>null);
@@ -2824,7 +2910,8 @@ function bindPanel(){
      store.activeId=id;machine=m;cfg=c;hostHandle=null;
      saveCfg();syncPanel(true);renderDevice();refreshOsStatus();setPowerUi();
      box.innerHTML='';
-     log('モデルからマシン追加: '+x.model+' '+x.name);
+     log('モデルからマシン追加: '+x.model+' '+x.name+'。OSを自動で割り振ります…');
+     fetchStoreOS().catch(e=>log('OS自動割り振り失敗: '+e.message));
     };
     box.appendChild(b);
    });
