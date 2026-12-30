@@ -4,9 +4,26 @@
   "description": "・アニメーション改良",
   "delivery": {
     "structure": "<versionDir>/<model>/os.zip",
-    "versionDir": "Paa Watch OS 1.5",
-    "generic": "Paa Watch OS 1.5/Generic/os.zip",
-    "modelPattern": "Paa Watch OS 1.5/{model}/os.zip",
+    "versions": [
+      {
+        "name": "PaaOS Glide",
+        "version": "3.5",
+        "versionDir": "PaaOS Glide 3.5",
+        "types": ["phone", "fold", "tablet"],
+        "models": ["PAA-P-190", "PAA-P-F90"],
+        "modelPattern": "PaaOS Glide 3.5/{model}/os.zip",
+        "generic": "PaaOS Glide 3.5/Generic/os.zip"
+      },
+      {
+        "name": "Paa Watch OS",
+        "version": "1.5",
+        "versionDir": "Paa Watch OS 1.5",
+        "types": ["watch"],
+        "models": ["PAA-W-100"],
+        "modelPattern": "Paa Watch OS 1.5/{model}/os.zip",
+        "generic": "Paa Watch OS 1.5/Generic/os.zip"
+      }
+    ],
     "fallback": "generic",
     "autoSelectByModel": true,
     "presets": "presets/PRESETS.json",
