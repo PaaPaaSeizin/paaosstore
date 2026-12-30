@@ -1,0 +1,2255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>PaaEmu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0d12;--panel:#151923;--panel2:#1c2230;--line:rgba(255,255,255,.1);--text:#f2f5fa;--muted:#9aa7ba;--accent:#4da3ff;--accent2:#7c5cff;--danger:#ff5a52;--ok:#37d67a}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:radial-gradient(900px 600px at 75% -10%,rgba(77,163,255,.18),transparent 60%),radial-gradient(700px 500px at 10% 110%,rgba(124,92,255,.16),transparent 60%),var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans JP","Noto Color Emoji",sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit}
+/* OS(iframe内)を除くエミュレーター側は絵文字をNoto Color Emojiに強制 */
+@font-face{font-family:'PaaEmoji';src:local('Noto Color Emoji');unicode-range:U+1F000-1FAFF,U+2600-27BF,U+2B00-2BFF,U+FE0F,U+200D}
+body,body *:not(iframe){font-family:'PaaEmoji',-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans JP",sans-serif,"Noto Color Emoji"!important;}button{cursor:pointer}
+#app{display:grid;grid-template-columns:340px 1fr;height:100dvh}
+#panel{background:rgba(21,25,35,.92);border-right:1px solid var(--line);overflow-y:auto;padding:16px 16px 28px;z-index:50}
+#panel h1{font-size:20px;margin:0}.sub{color:var(--muted);font-size:12px;margin:4px 0 14px;line-height:1.5}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:13px;margin:12px 0}
+.card h2{font-size:13px;margin:0 0 10px;letter-spacing:.04em}
+.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.grow{flex:1}
+label.f{display:block;font-size:11px;color:var(--muted);margin:9px 0 4px}
+input[type=text],input[type=number],input[type=url],select{width:100%;background:#0f131c;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 9px;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.btn{background:rgba(255,255,255,.08);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:9px 11px;font-size:13px;font-weight:650}
+.btn:hover{background:rgba(255,255,255,.14)}.btn:active{transform:scale(.98)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:0;color:#fff}
+.btn.danger{background:rgba(255,90,82,.16);color:#ffb3ae}
+.btn.small{padding:6px 8px;font-size:12px;border-radius:9px}
+.btn:disabled{opacity:.45;cursor:default}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.hint{font-size:11px;color:var(--muted);line-height:1.55}.status{font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.09);font-size:11px;font-weight:700}
+.pill.on{background:rgba(55,214,122,.18);color:#8ff0b3}.pill.off{background:rgba(255,90,82,.16);color:#ffb3ae}
+details.card{padding:0}details.card>summary{padding:13px;cursor:pointer;font-size:13px;font-weight:700;list-style:none}
+details.card>div{padding:0 13px 13px}
+#stage-wrap{position:relative;display:flex;flex-direction:column;min-width:0}
+#toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);background:rgba(13,16,23,.72);z-index:40}
+#toolbar .title{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:auto;padding:22px}
+#power-hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(10,12,18,.82);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:12px;color:var(--muted);z-index:60;pointer-events:none;white-space:nowrap}
+#power-hint b{color:var(--text)}
+/* ===== デバイス枠：OS描画は .screen の中だけ。z-index はここで固定 ===== */
+#sizer{position:relative;flex:none;transition:width .45s cubic-bezier(.32,.72,.24,1),height .45s cubic-bezier(.32,.72,.24,1)}
+#device{position:absolute;left:0;top:0;transform-origin:0 0;isolation:isolate;transition:width .45s cubic-bezier(.32,.72,.24,1),height .45s cubic-bezier(.32,.72,.24,1),transform .45s cubic-bezier(.32,.72,.24,1)}
+.side-btn{position:absolute;z-index:1;background:linear-gradient(90deg,#4a5468,#1a1f2a);border:0;border-radius:4px;padding:0;touch-action:none;box-shadow:0 2px 8px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.25);transition:left .45s cubic-bezier(.32,.72,.24,1),top .45s cubic-bezier(.32,.72,.24,1),width .45s,height .45s}
+.side-btn:active,.side-btn.held{background:linear-gradient(90deg,#6b7a96,#232a38)}
+#frame-body{position:absolute;inset:0;z-index:2;border-radius:var(--frame-radius);background:linear-gradient(145deg,#454e61,#11141b 38%,#2a3040 72%,#0b0e14);box-shadow:0 34px 90px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,255,255,.16),inset 0 0 0 3px rgba(0,0,0,.55)}
+#screen{position:absolute;z-index:3;overflow:hidden;border-radius:var(--screen-radius);background:#000;isolation:isolate;contain:paint;transition:left .45s,top .45s,width .45s,height .45s,border-radius .45s}
+#os-frame{position:absolute;inset:0;z-index:0;width:100%;height:100%;border:0;display:block;background:#000}
+#uefi{position:absolute;inset:0;z-index:20;display:none;background:#0a0e16;color:#e8eef8;overflow:hidden}
+#uefi.on{display:block}
+#boot-splash{position:absolute;inset:0;z-index:25;display:none;background:#000;align-items:center;justify-content:center;flex-direction:column;gap:14px;overflow:hidden}
+#boot-splash.on{display:flex}
+#boot-splash img{position:absolute;left:50%;top:0;transform:translateX(-50%);height:100%;aspect-ratio:9/16;max-width:100%;object-fit:contain;z-index:0;background:#000}
+#boot-splash .logo{position:relative;z-index:1;font-size:clamp(34px,9vw,64px);font-weight:800;letter-spacing:.02em;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.6)}
+#boot-splash .boot-sub{position:relative;z-index:1;color:rgba(255,255,255,.72);font-size:12px;text-align:center;padding:0 18px;line-height:1.6}
+#boot-bar{position:relative;z-index:1;width:min(220px,60%);height:4px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+#boot-bar i{display:block;height:100%;width:0;background:#fff;border-radius:99px}
+#brightness-layer{position:absolute;inset:0;z-index:28;background:#000;opacity:0;pointer-events:none}
+#camera{position:absolute;z-index:45;pointer-events:none;background:radial-gradient(circle at 50% 50%,#1c2f52 0 18%,#05070a 42%);box-shadow:inset 0 0 3px 1px rgba(120,160,255,.35);transition:left .45s cubic-bezier(.32,.72,.24,1),top .45s cubic-bezier(.32,.72,.24,1),width .45s,height .45s,transform .45s}
+#shutdown-splash{position:absolute;inset:0;z-index:26;display:none;background:#000;overflow:hidden}
+#shutdown-splash.on{display:block}
+#shutdown-splash img{position:absolute;left:50%;top:0;transform:translateX(-50%);height:100%;aspect-ratio:9/16;max-width:100%;object-fit:contain;display:block;background:#000}
+#fold-hinge{position:absolute;z-index:44;pointer-events:none;display:none;background:linear-gradient(90deg,transparent,rgba(0,0,0,.28) 46%,rgba(255,255,255,.10) 50%,rgba(0,0,0,.28) 54%,transparent)}
+#glass{position:absolute;inset:0;z-index:46;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.045),transparent 26%);border-radius:inherit}
+#screen-off{position:absolute;inset:0;z-index:40;background:#000;display:none}
+#screen-off.on{display:block}
+#frame-edge{position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:var(--frame-radius);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+/* UEFI */
+.uefi-head{padding:14px 16px 10px;border-bottom:1px solid rgba(255,255,255,.12);display:flex;justify-content:space-between;gap:10px;align-items:center}
+.uefi-head b{font-size:16px}.uefi-head span{font-size:11px;color:#93a4bd}
+.uefi-tabs{display:flex;gap:6px;padding:10px 12px 0;flex-wrap:wrap}
+.uefi-tabs button{background:rgba(255,255,255,.07);color:#dbe6f5;border:1px solid rgba(255,255,255,.12);border-radius:9px 9px 0 0;padding:7px 11px;font-size:12px;font-weight:700}
+.uefi-tabs button.active{background:#162033;color:#fff;border-bottom-color:#162033}
+.uefi-body{position:absolute;left:0;right:0;top:104px;bottom:34px;overflow-y:auto;padding:14px 16px;background:#101827}
+.uefi-foot{position:absolute;left:0;right:0;bottom:0;height:34px;display:flex;align-items:center;padding:0 14px;font-size:11px;color:#8fa2bc;border-top:1px solid rgba(255,255,255,.1);background:#0a0e16}
+.uefi-body h3{font-size:13px;margin:14px 0 8px}.uefi-body h3:first-child{margin-top:0}
+.kv{display:grid;grid-template-columns:minmax(110px,42%) 1fr;gap:6px 12px;font-size:12px;line-height:1.5}
+.kv dt{color:#93a4bd}.kv dd{margin:0;word-break:break-word}
+.uefi-body .btn{margin:4px 4px 4px 0}
+.bootlog{font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.65;color:#a9c6a4;white-space:pre-wrap}
+.no-media{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px;gap:10px}
+.no-media .big{font-size:44px}.no-media h2{margin:0;font-size:20px}.no-media p{color:#9fb0c7;font-size:13px;line-height:1.7;margin:0;max-width:420px}
+.no-media .actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
+/* 単調・フラットな見た目 */
+body{background:#101012}
+#panel{background:#141416}
+.card{background:#1a1a1c;border:1px solid #2a2a2e;border-radius:10px;box-shadow:none}
+.btn{background:#26262a;border:1px solid #34343a;border-radius:8px;box-shadow:none}
+.btn.primary{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.btn.danger{background:#26262a;color:#ff6b61}
+input,select{background:#101012;border:1px solid #34343a;border-radius:8px}
+#stage-wrap{background:#101012}
+#toolbar{background:#141416;border-bottom:1px solid #2a2a2e}
+#frame-body{background:#1c1c1f;box-shadow:0 18px 50px rgba(0,0,0,.55),inset 0 0 0 1px #34343a}
+.side-btn{background:transparent;box-shadow:none;cursor:pointer}
+.side-btn::after{content:'';position:absolute;background:#3a3a3e;border-radius:3px;transition:background .1s}
+.side-btn[data-side="right"]::after{right:6px;top:0;width:7px;height:100%}
+.side-btn[data-side="left"]::after{left:6px;top:0;width:7px;height:100%}
+.side-btn[data-side="top"]::after{top:6px;left:0;height:7px;width:100%}
+.side-btn[data-side="bottom"]::after{bottom:6px;left:0;height:7px;width:100%}
+.side-btn:hover::after{background:#55555c}
+.side-btn.held::after{background:#8a8a92}
+#glass{display:none}
+#uefi{background:#000080;color:#fff;font-family:ui-monospace,Consolas,monospace}
+.uefi-head{background:#000080;border-bottom:1px solid #fff;padding:12px 16px}
+.uefi-head b{font-size:15px;letter-spacing:.04em}.uefi-head span{color:#c0c0c0}
+.uefi-tabs{display:none}
+.uefi-body{top:49px;bottom:30px;background:#000080;padding:16px 20px}
+.uefi-body h3{color:#ffff00;font-size:13px;margin:16px 0 8px}
+.uefi-foot{background:#000080;border-top:1px solid #fff;color:#c0c0c0;height:30px}
+.kv dt{color:#c0c0c0}.kv dd{color:#fff}
+.uefi-menu{display:grid;gap:2px;max-width:560px}
+.uefi-menu button{text-align:left;background:transparent;border:0;color:#fff;font:inherit;font-size:14px;padding:8px 12px;cursor:pointer;border-radius:0}
+.uefi-menu button.sel,.uefi-menu button:hover{background:#c0c0c0;color:#000080}
+.uefi-menu button:disabled{color:#8080c0;cursor:default;background:transparent}
+.uefi-note{color:#c0c0c0;font-size:12px;line-height:1.7}
+#uefi .btn{background:#000080;border:1px solid #fff;color:#fff;border-radius:0;font-family:inherit}
+#uefi input,#uefi select{background:#000080;border:1px solid #fff;color:#fff;border-radius:0;font-family:inherit}
+#uefi label.f{color:#c0c0c0}
+/* Android Emulator風: 右端の縦ツールバー / UTM風: 左サイドバー */
+#app{grid-template-columns:320px 1fr 44px}
+#panel{background:#1e1e20;border-right:1px solid #000;padding:12px 12px 24px}
+#panel h1{font-size:15px;font-weight:700}
+.card{background:transparent;border:0;border-top:1px solid #333336;border-radius:0;padding:12px 2px;margin:0}
+.card h2{font-size:11px;color:#9a9aa0;text-transform:uppercase;letter-spacing:.08em}
+#stage-wrap{background:#2b2b2e}
+#toolbar{height:40px;background:#1e1e20;border-bottom:1px solid #000}
+#rail{background:#1e1e20;border-left:1px solid #000;display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;z-index:50}
+#rail button{width:34px;height:34px;border:0;border-radius:6px;background:transparent;color:#d6d6da;font-size:16px;cursor:pointer}
+#rail button:hover{background:#333336}
+#rail .sep{width:22px;border-top:1px solid #333336;margin:6px 0}
+.vm-item{border-radius:6px!important}
+.uefi-menu button.sel::before{content:'> ';color:#000080;font-weight:700}
+.uefi-menu button::before{content:'  '}
+
+/* 小さい画面（ウォッチ等）向けUEFI: 画面の論理サイズに合わせて縮める */
+#uefi.small .uefi-head{padding:8px 24px 6px}
+#uefi.small .uefi-head b{font-size:11px;white-space:nowrap}
+#uefi.small .uefi-head span{display:none}
+#uefi.small .uefi-body{top:32px;bottom:22px;padding:8px 16px;font-size:11px}
+#uefi.small .kv{grid-template-columns:minmax(62px,38%) 1fr;gap:4px 8px;font-size:10.5px}
+#uefi.small .uefi-body h3{font-size:11px;margin:10px 0 5px}
+#uefi.small .uefi-foot{height:22px;padding:0 30px;font-size:7px;white-space:nowrap;overflow:hidden}
+#uefi.small .uefi-menu button{font-size:11px;padding:5px 6px}
+#uefi.small .uefi-note{font-size:10px;line-height:1.55}
+#uefi.small .bootlog{font-size:8px;line-height:1.5}
+#uefi.small label.f{font-size:10px}
+#uefi.small input,#uefi.small select{font-size:11px;max-width:100%}
+
+/* ===== 設定パネル：カテゴリ分け（機能・IDは従来のまま） ===== */
+#app{grid-template-columns:340px minmax(0,1fr) 44px}
+#panel{padding:0 14px 28px;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#3a3a40 transparent}
+#panel::-webkit-scrollbar{width:9px}#panel::-webkit-scrollbar-thumb{background:#3a3a40;border-radius:99px}#panel::-webkit-scrollbar-track{background:transparent}
+.panel-head{padding:14px 2px 4px}
+.panel-title-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#btn-panel-close{display:none}
+.cat-nav{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 0;background:#1e1e20;border-bottom:1px solid #333336}
+.cat-nav button{min-height:40px;padding:7px 2px;white-space:nowrap;border:1px solid #34343a;border-radius:9px;background:#26262a;color:#d6d6da;font-size:11px;font-weight:700;line-height:1.25;cursor:pointer}
+.cat-nav button:hover{background:#303036}
+.cat-nav button.active{background:#2f6fed;border-color:#2f6fed;color:#fff}
+.cat-pane{display:none;padding:14px 0 4px}
+.cat-pane.active{display:block}
+.cat-title{font-size:17px;margin:0 0 4px}
+.cat-desc{color:var(--muted);font-size:12px;line-height:1.6;margin:0 0 12px}
+.group{background:#1a1a1c;border:1px solid #2a2a2e;border-radius:12px;padding:13px;margin:10px 0}
+.group>h3{font-size:13px;margin:0 0 8px}
+.group .hint{margin:6px 0}
+.group .btn{min-height:40px}
+.guide-main-btn{width:100%;margin-top:6px}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;background:rgba(47,111,237,.22);color:#9ec2ff;font-size:11px;font-weight:800}
+.method-head{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.method-head h3{font-size:13px;margin:0}
+.check-row{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;cursor:pointer;padding:4px 0}
+.check-row input{width:18px;height:18px;flex:none;margin-top:1px;accent-color:#2f6fed}
+.check-row small{display:block;color:var(--muted);font-size:11px;line-height:1.55;margin-top:2px}
+.danger-zone{border-color:rgba(255,90,82,.35)}
+.subhead{font-size:12px;color:#c9c9cf;margin:16px 0 2px;padding-top:12px;border-top:1px solid #2c2c30}
+.subhead:first-child{margin-top:2px;padding-top:0;border-top:0}
+details.card{border:1px solid #2a2a2e;border-radius:12px;background:#1a1a1c;margin:10px 0}
+details.card>summary{min-height:44px;display:flex;align-items:center}
+.status-summary dl{margin:0;display:grid;gap:7px}
+.status-summary dl>div{display:grid;grid-template-columns:64px 1fr;gap:10px;font-size:12px;line-height:1.5}
+.status-summary dt{color:var(--muted)}
+.status-summary dd{margin:0;word-break:break-word}
+.step{display:flex;gap:11px;background:#1a1a1c;border:1px solid #2a2a2e;border-radius:12px;padding:13px;margin:10px 0}
+.step-num{flex:none;width:28px;height:28px;border-radius:50%;background:#2f6fed;color:#fff;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.step.done .step-num{background:#237a45}
+.step-body{flex:1;min-width:0}
+.step-body h3{font-size:14px;margin:3px 0 6px}
+.step-body p{color:var(--muted);font-size:12px;line-height:1.65;margin:0 0 8px}
+.step-body .btn{min-height:40px}
+.guide-index{margin:0;padding-left:18px;color:var(--muted);font-size:12px;line-height:1.9}
+.guide-index b{color:var(--text)}
+#btn-panel-open{display:none}
+#panel-backdrop{display:none}
+
+/* ===== スマホ：デバイスを全面表示し、設定は下から出るシートに ===== */
+@media(max-width:860px){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  #rail{display:none}
+  #stage-wrap{order:1;min-height:0}
+  #toolbar{height:auto;min-height:52px;padding:6px 8px;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  #toolbar::-webkit-scrollbar{display:none}
+  #toolbar .title{max-width:34vw}
+  #toolbar .btn{min-height:40px;padding:8px 10px;flex:none}
+  #btn-panel-open{display:inline-block;background:#2f6fed;border-color:#2f6fed;color:#fff;font-weight:800}
+  #stage{padding:12px 8px 56px}
+  #power-hint{bottom:14px;max-width:calc(100vw - 24px);white-space:normal;text-align:center;line-height:1.45}
+  #panel{
+    position:fixed;left:0;right:0;bottom:0;top:auto;z-index:120;
+    height:min(88dvh,760px);max-height:88dvh;
+    border-right:0;border-top:1px solid #3a3a40;border-radius:18px 18px 0 0;
+    box-shadow:0 -18px 50px rgba(0,0,0,.55);
+    padding:0 14px calc(24px + env(safe-area-inset-bottom));
+    transform:translateY(105%);transition:transform .32s cubic-bezier(.32,.72,.24,1);
+    overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  }
+  #panel.open{transform:translateY(0)}
+  #panel-backdrop{
+    display:block;position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.5);
+    opacity:0;pointer-events:none;transition:opacity .25s;
+  }
+  #panel-backdrop.open{opacity:1;pointer-events:auto}
+  .panel-head{padding-top:10px}
+  .panel-head::before{content:'';display:block;width:44px;height:5px;border-radius:99px;background:#4a4a52;margin:0 auto 10px}
+  #btn-panel-close{display:inline-block;min-height:40px;padding:8px 14px}
+  .cat-nav{
+    display:flex;overflow-x:auto;gap:6px;padding:10px 2px;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;
+  }
+  .cat-nav::-webkit-scrollbar{display:none}
+  .cat-nav button{flex:none;min-width:86px;min-height:44px;padding:8px 12px;font-size:13px;scroll-snap-align:start}
+  .cat-pane{padding-top:12px}
+  .group{padding:14px}
+  .group .btn,.step-body .btn{min-height:46px;font-size:14px}
+  input[type=text],input[type=number],input[type=url],select{font-size:16px;min-height:46px}
+  input[type=range]{height:36px}
+  label.f{font-size:12px;margin-top:12px}
+  .grid3{grid-template-columns:1fr 1fr 1fr}
+  .step{padding:14px}
+  .status-summary dl>div{grid-template-columns:58px 1fr}
+}
+@media(max-width:560px){#toolbar .title{display:none}}
+@media(max-width:380px){
+  .grid2{grid-template-columns:1fr}
+  .grid3{grid-template-columns:1fr 1fr}
+  #toolbar .title{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<aside id="panel" aria-label="PaaEmu設定">
+  <div class="panel-head">
+    <div class="panel-title-row">
+      <h1>PaaEmu</h1>
+      <button class="btn small" id="btn-panel-close" type="button">閉じる</button>
+    </div>
+    <p class="sub">デバイス（機種）とOSを分けて動かすエミュレーターです。まずは「はじめに」の順番で進めれば起動できます。</p>
+  </div>
+
+  <nav class="cat-nav" aria-label="設定カテゴリ">
+    <button type="button" data-cat="guide" class="active">はじめに</button>
+    <button type="button" data-cat="os">OSを入れる</button>
+    <button type="button" data-cat="machine">マシン</button>
+    <button type="button" data-cat="device">デバイス</button>
+    <button type="button" data-cat="control">電源・操作</button>
+    <button type="button" data-cat="storage">ストレージ</button>
+    <button type="button" data-cat="boot">起動・UEFI</button>
+    <button type="button" data-cat="data">保存・ログ</button>
+  </nav>
+
+  <!-- はじめに -->
+  <section class="cat-pane active" data-pane="guide">
+    <h2 class="cat-title">はじめに</h2>
+    <p class="cat-desc">初めて使う場合は、この3ステップだけで大丈夫です。細かい設定は後から各カテゴリで変えられます。</p>
+
+    <div class="group status-summary">
+      <h3>いまの状態</h3>
+      <dl>
+        <div><dt>マシン</dt><dd id="guide-machine">-</dd></div>
+        <div><dt>デバイス</dt><dd id="guide-device">-</dd></div>
+        <div><dt>OS</dt><dd id="guide-os">確認中…</dd></div>
+        <div><dt>電源</dt><dd id="guide-power">OFF</dd></div>
+      </dl>
+    </div>
+
+    <div class="step" id="guide-step-1">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h3>マシンと機種を確認する</h3>
+        <p>最初からマシンが1台用意されているので、そのままでも使えます。別の機種にしたい時だけ変更してください。</p>
+        <div class="row">
+          <button class="btn grow" type="button" data-goto="machine">マシンを選ぶ</button>
+          <button class="btn grow" type="button" data-goto="device">機種を変える</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="step" id="guide-step-2">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h3>OSを入れる</h3>
+        <p>OSが入っていないと起動できません。分からなければ、まず「paaosstoreから取得」を押してください。取得したOSはこのマシンに自動保存されます。</p>
+        <button class="btn primary guide-main-btn" type="button" id="btn-guide-store">paaosstoreからOSを取得</button>
+        <div class="row">
+          <button class="btn grow" type="button" id="btn-guide-file">OSファイルを選ぶ</button>
+          <button class="btn grow" type="button" data-goto="os">他の入れ方を見る</button>
+        </div>
+        <p class="hint">ファイルは .html / .zip に対応しています。zip内の info.txt は不要です。</p>
+      </div>
+    </div>
+
+    <div class="step" id="guide-step-3">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h3>電源を長押しして起動する</h3>
+        <p>デバイス右側の電源ボタン、または「電源・操作」の電源ボタンを長押しします。単押しでは電源は入りません。</p>
+        <button class="btn primary guide-main-btn" type="button" data-goto="control">電源ボタンがある画面へ</button>
+        <p class="hint">OSを一度保存すれば、次回からは電源長押しだけで自動起動します。</p>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>設定の探し方</h3>
+      <ul class="guide-index">
+        <li><b>OSを入れる</b>：OSの取得・更新・削除</li>
+        <li><b>マシン</b>：仮想マシンの追加・複製・削除</li>
+        <li><b>デバイス</b>：機種・画面・カメラ・性能</li>
+        <li><b>電源・操作</b>：電源・輝度・音量・バッテリー</li>
+        <li><b>ストレージ</b>：OSから見えるファイルの保存先</li>
+        <li><b>起動・UEFI</b>：起動画面とUEFIの入り方</li>
+        <li><b>保存・ログ</b>：構成の書き出し・読み込み・ログ</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- OS -->
+  <section class="cat-pane" data-pane="os">
+    <h2 class="cat-title">OSを入れる</h2>
+    <p class="cat-desc">このマシンで起動するOSを選びます。選んだOSは自動保存され、次回は電源長押しだけで起動します。</p>
+
+    <div class="group">
+      <h3>現在のOS</h3>
+      <p class="status" id="os-status">未選択</p>
+    </div>
+
+    <div class="group method">
+      <div class="method-head"><span class="badge">おすすめ</span><h3>paaosstoreから取得</h3></div>
+      <p class="hint">モデルに合うOSを自動で選んで取得します。初めての場合はこれで大丈夫です。</p>
+      <button class="btn primary guide-main-btn" id="btn-store">paaosstoreから取得</button>
+    </div>
+
+    <div class="group method">
+      <h3>ファイルから入れる</h3>
+      <p class="hint">手元のOSファイル（.html / .zip）を選びます。zip内の info.txt は不要です。</p>
+      <button class="btn guide-main-btn" id="btn-os-file">OSファイルを選ぶ</button>
+    </div>
+
+    <div class="group method">
+      <h3>URLから入れる</h3>
+      <p class="hint">OSファイル（.html / .zip）のURLを指定して取得します。</p>
+      <label class="f" for="os-url">OSのURL</label>
+      <div class="row"><input type="url" id="os-url" placeholder="https://.../os.html"><button class="btn" id="btn-os-url">取得</button></div>
+    </div>
+
+    <div class="group">
+      <h3>アップデート</h3>
+      <label class="check-row"><input type="checkbox" id="auto-update"><span>アップデートを自動で選別・配信する<small>モデル専用OSを優先し、無ければ共通OS（Generic）を使います。手で選んだOSは上書きしません。</small></span></label>
+      <p class="hint">従来のハードウェア＋OS合体向けアップデート（UPINFO方式）を使う場合だけ、こちらから取得してください。</p>
+      <button class="btn" id="btn-store-legacy">従来方式で取得</button>
+    </div>
+
+    <div class="group danger-zone">
+      <h3>OSの削除</h3>
+      <p class="hint">このマシンに保存したOSを消します。ストレージ内のファイルは消えません。</p>
+      <button class="btn danger" id="btn-os-clear">保存したOSを消す</button>
+    </div>
+  </section>
+
+  <!-- マシン -->
+  <section class="cat-pane" data-pane="machine">
+    <h2 class="cat-title">マシン</h2>
+    <p class="cat-desc">仮想マシンごとに、機種・OS・ストレージ・設定が別々に保存されます。</p>
+
+    <div class="group">
+      <h3>マシンを選ぶ</h3>
+      <div id="vm-list"></div>
+      <label class="f" for="vm-name">選択中のマシン名</label>
+      <input type="text" id="vm-name">
+    </div>
+
+    <div class="group">
+      <h3>マシンを追加する</h3>
+      <div class="row">
+        <button class="btn grow" id="btn-vm-new">＋ 新規マシン</button>
+        <button class="btn grow" id="btn-vm-preset">モデルから追加</button>
+      </div>
+      <p class="hint">「モデルから追加」は、paaosstoreに登録されたモデル一覧から形状・仕様の合うマシンを作ります。</p>
+      <div id="vm-preset-list"></div>
+    </div>
+
+    <div class="group">
+      <h3>複製・削除</h3>
+      <div class="row">
+        <button class="btn grow" id="btn-vm-clone">選択中のマシンを複製</button>
+        <button class="btn danger" id="btn-vm-delete">削除</button>
+      </div>
+      <p class="hint">削除すると、そのマシンのOSと仮想ディスクも消えます。</p>
+    </div>
+  </section>
+
+  <!-- デバイス -->
+  <section class="cat-pane" data-pane="device">
+    <h2 class="cat-title">デバイス</h2>
+    <p class="cat-desc">機種の形・画面・性能を決めます。起動中の変更は、電源を切ってから反映されます。</p>
+
+    <div class="group">
+      <h3>機種プリセット</h3>
+      <label class="f" for="device-select">機種</label>
+      <select id="device-select"></select>
+      <p class="hint" id="device-summary"></p>
+      <label class="f" for="zoom">表示サイズ</label>
+      <select id="zoom">
+        <option value="fit">画面に合わせる</option><option value="0.5">50%</option>
+        <option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option>
+      </select>
+    </div>
+
+    <div class="group">
+      <h3>モデルでプリセットを探す</h3>
+      <p class="hint">paaosstoreの登録モデルから機種構成を適用します。適用すると、そのモデル向けOSも自動で割り振られます。</p>
+      <label class="f" for="preset-model">モデル名</label>
+      <div class="row"><input type="text" id="preset-model" placeholder="例: PAA-HIGHPHONE"><button class="btn" id="btn-preset-search">探す</button></div>
+      <div id="preset-results"></div>
+    </div>
+
+    <div class="group">
+      <h3>カスタム構成</h3>
+      <p class="hint">プリセットに無い機種を、画面・カメラ・性能まで細かく作れます。</p>
+      <button class="btn guide-main-btn" id="btn-custom">カスタム構成を編集</button>
+    </div>
+
+    <details class="card" id="custom-box">
+      <summary>カスタム構成の詳細</summary>
+      <div>
+        <h3 class="subhead">基本</h3>
+        <div class="grid2">
+          <div><label class="f" for="c-name">機種名</label><input type="text" id="c-name"></div>
+          <div><label class="f" for="c-maker">メーカー</label><input type="text" id="c-maker"></div>
+        </div>
+        <label class="f" for="c-model">モデル（OS更新の指定に使う）</label>
+        <input type="text" id="c-model" placeholder="例: PAA-X1">
+        <label class="f" for="c-type">タイプ</label>
+        <select id="c-type"><option value="phone">スマホ</option><option value="fold">折りたたみ</option><option value="tablet">タブレット</option><option value="watch">ウォッチ</option><option value="tv">TV</option><option value="desktop">デスクトップ</option></select>
+        <label class="f" for="c-fold-state">折りたたみ状態（タイプが折りたたみの時）</label>
+        <select id="c-fold-state"><option value="open">開いた状態</option><option value="closed">閉じた状態</option></select>
+
+        <h3 class="subhead">画面</h3>
+        <label class="f" for="c-ratio">画面比率プリセット</label>
+        <select id="c-ratio"><option value="">自由</option><option value="9:16">9:16</option><option value="9:19.5">9:19.5</option><option value="9:20">9:20</option><option value="9:21">9:21</option><option value="3:4">3:4</option><option value="4:3">4:3</option><option value="16:9">16:9</option><option value="16:10">16:10</option><option value="1:1">1:1</option></select>
+        <div class="grid2">
+          <div><label class="f" for="c-width">横 解像度(px)</label><input type="number" id="c-width" min="160" max="3840"></div>
+          <div><label class="f" for="c-height">縦 解像度(px)</label><input type="number" id="c-height" min="160" max="3840"></div>
+          <div><label class="f" for="c-dpr">DPR</label><input type="number" id="c-dpr" min="1" max="4" step="0.25"></div>
+          <div><label class="f" for="c-dpi">DPI（密度）</label><input type="number" id="c-dpi" min="120" max="640" step="10"></div>
+          <div><label class="f" for="c-refresh">リフレッシュ(Hz)</label><input type="number" id="c-refresh" min="30" max="240"></div>
+          <div><label class="f" for="c-radius">角丸(px)</label><input type="number" id="c-radius" min="0" max="90"></div>
+          <div><label class="f" for="c-bezel">ベゼル(px)</label><input type="number" id="c-bezel" min="0" max="40"></div>
+        </div>
+
+        <h3 class="subhead">カメラ・セーフエリア</h3>
+        <label class="f" for="c-camera">カメラ</label>
+        <select id="c-camera"><option value="none">なし</option><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option></select>
+        <div class="grid2">
+          <div><label class="f" for="c-camera-pos">カメラ位置</label><select id="c-camera-pos">
+            <option value="left">左</option><option value="center">中央</option><option value="right">右</option></select></div>
+          <div><label class="f" for="c-camera-size">カメラ大きさ(px)</label><input type="number" id="c-camera-size" min="8" max="60"></div>
+          <div><label class="f" for="c-camera-offset">上からの距離(px)</label><input type="number" id="c-camera-offset" min="0" max="60"></div>
+          <div><label class="f" for="c-camera-x">横位置の微調整(px)</label><input type="range" id="c-camera-x" min="-160" max="160" step="1"></div>
+          <div><label class="f" for="c-safe-top">上セーフエリア</label><input type="number" id="c-safe-top" min="0" max="80"></div>
+          <div><label class="f" for="c-safe-bottom">下セーフエリア</label><input type="number" id="c-safe-bottom" min="0" max="80"></div>
+        </div>
+
+        <h3 class="subhead">性能・容量</h3>
+        <label class="f" for="c-cpu">CPU</label><input type="text" id="c-cpu">
+        <div class="grid3">
+          <div><label class="f" for="c-cores">コア</label><input type="number" id="c-cores" min="1" max="64"></div>
+          <div><label class="f" for="c-clock">GHz</label><input type="number" id="c-clock" min="0.5" max="6" step="0.1"></div>
+          <div><label class="f" for="c-ram">RAM(GB)</label><input type="number" id="c-ram" min="1" max="128"></div>
+        </div>
+        <label class="f" for="c-gpu">GPU</label><input type="text" id="c-gpu">
+        <div class="grid2">
+          <div><label class="f" for="c-storage">ストレージ(GB)</label><input type="number" id="c-storage" min="1" max="4096"></div>
+          <div><label class="f" for="c-battery">バッテリー(mAh)</label><input type="number" id="c-battery" min="100" max="30000" step="100"></div>
+        </div>
+        <label class="f" for="c-network">ネットワーク</label>
+        <select id="c-network"><option>5G / Wi-Fi 7</option><option>4G / Wi-Fi 6</option><option>Wi-Fiのみ</option><option>有線LAN</option><option>オフライン</option></select>
+        <p class="hint">CPU・RAM・GPU・DPR・リフレッシュレートは機種情報としてOSへ渡ります（ブラウザの実性能は制限できません）。ストレージ容量は仮想ディスクの上限として実際に効きます。解像度はそのままOSの画面サイズになります。</p>
+        <button class="btn primary guide-main-btn" id="btn-apply-custom">この構成を使う</button>
+      </div>
+    </details>
+  </section>
+
+  <!-- 電源・操作 -->
+  <section class="cat-pane" data-pane="control">
+    <h2 class="cat-title">電源・操作</h2>
+    <p class="cat-desc">電源、画面、音、バッテリーなど、起動中にも使う操作をまとめています。</p>
+
+    <div class="group">
+      <h3>電源 <span id="power-pill" class="pill off">OFF</span></h3>
+      <p class="hint">最初は電源OFFです。<b>長押し</b>で電源が入ります。起動中は単押しでスリープ／復帰、長押しで電源メニューです。</p>
+      <button class="btn primary guide-main-btn" id="btn-power-long">⏻ 長押しで電源ON</button>
+      <p class="hint">キーボードでは Ctrl+P の長押しでも電源を操作できます。</p>
+    </div>
+
+    <div class="group">
+      <h3>画面・音</h3>
+      <label class="f" for="brightness">画面輝度 <span id="brightness-val"></span></label>
+      <input type="range" id="brightness" min="5" max="100" step="1">
+      <label class="f" for="volume">音量 <span id="volume-val"></span></label>
+      <input type="range" id="volume" min="0" max="100" step="1">
+      <button class="btn guide-main-btn" id="btn-rotate">画面を回転</button>
+    </div>
+
+    <div class="group" id="fold-box" style="display:none">
+      <h3>折りたたみ</h3>
+      <p class="hint">再起動なしで開閉できます。現在の状態：<span id="hinge-val"></span></p>
+      <div class="row">
+        <button class="btn grow" data-posture="closed">閉じる</button>
+        <button class="btn grow" data-posture="half">半開き</button>
+        <button class="btn grow" data-posture="open">開く</button>
+      </div>
+      <label class="f" for="hinge-angle">ヒンジ角</label>
+      <input type="range" id="hinge-angle" min="0" max="180" step="1">
+    </div>
+
+    <div class="group">
+      <h3>バッテリー</h3>
+      <label class="f" for="battery-level">残量 <span id="battery-val"></span></label>
+      <div class="row"><input type="range" id="battery-level" min="0" max="100" step="1" style="flex:1">
+      <input type="number" id="battery-num" min="0" max="100" step="1" style="width:76px;flex:none" aria-label="バッテリー残量（数値）"></div>
+      <div class="grid2">
+        <div><label class="f" for="charger">充電器</label><select id="charger">
+          <option value="none">なし（放電）</option><option value="ac">AC充電器</option>
+          <option value="usb">USB</option><option value="wireless">ワイヤレス</option></select></div>
+        <div><label class="f" for="battery-health">健康状態</label><select id="battery-health">
+          <option value="good">良好</option><option value="overheat">過熱</option>
+          <option value="dead">故障（Dead）</option><option value="overvoltage">過電圧</option>
+          <option value="failure">障害</option></select></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ストレージ -->
+  <section class="cat-pane" data-pane="storage">
+    <h2 class="cat-title">ストレージ</h2>
+    <p class="cat-desc">OSから見えるファイルの保存先です。OS自体の入れ方は「OSを入れる」カテゴリにあります。</p>
+
+    <div class="group">
+      <h3>保存先の方式</h3>
+      <label class="f" for="storage-mode">ストレージ方式</label>
+      <select id="storage-mode"><option value="virtual">仮想API（IndexedDB）</option><option value="host">実フォルダ（FileSystem Access API）</option></select>
+      <p class="hint">分からなければ「仮想API」のままで大丈夫です。実フォルダは、PC上のフォルダをそのままOSのストレージとして使いたい場合に選びます。変更は次回起動から反映されます。</p>
+      <div id="host-box">
+        <p class="hint" id="host-status">実フォルダ未選択</p>
+        <button class="btn guide-main-btn" id="btn-host-pick">実フォルダを選ぶ</button>
+      </div>
+    </div>
+
+    <div class="group" id="virtual-box">
+      <h3>仮想ストレージのファイル</h3>
+      <p class="hint">ここへアップロードしたファイルは、OS側から選べるようになります。</p>
+      <label class="f" for="upload-dir">保存先フォルダ</label>
+      <input type="text" id="upload-dir" placeholder="例: Downloads" value="Downloads">
+      <div class="row" style="margin-top:8px">
+        <button class="btn primary grow" id="btn-vdisk-upload">ファイルを選んでアップロード</button>
+        <button class="btn" id="btn-vdisk-refresh">一覧更新</button>
+      </div>
+      <input type="file" id="file-vdisk-upload" multiple hidden>
+      <div id="vdisk-list" style="margin-top:8px;font-size:12px"></div>
+    </div>
+
+    <div class="group">
+      <h3>仮想ディスク名</h3>
+      <p class="hint">通常は変更不要です。実体はマシンごとに分離されています。</p>
+      <label class="f" for="storage-profile">仮想ディスク名</label>
+      <input type="text" id="storage-profile">
+    </div>
+
+    <div class="group danger-zone">
+      <h3>初期化</h3>
+      <p class="hint">このマシンの仮想ストレージ内ファイルをすべて消します。</p>
+      <button class="btn danger" id="btn-wipe-virtual">仮想ディスクを初期化</button>
+    </div>
+  </section>
+
+  <!-- 起動・UEFI -->
+  <section class="cat-pane" data-pane="boot">
+    <h2 class="cat-title">起動・UEFI</h2>
+    <p class="cat-desc">起動画面の見た目と、UEFI設定への入り方です。</p>
+
+    <div class="group">
+      <h3>UEFI設定の入り方</h3>
+      <p class="hint">電源ON直後の3秒間に電源ボタンを押すとUEFI設定が開きます（Del / F2でも可、F12はブートメニュー）。OSからは直接開けません。機種やバッテリーなどのハードウェア設定は、このパネル側で変更します。</p>
+    </div>
+
+    <div class="group">
+      <h3>起動画面</h3>
+      <label class="f" for="boot-seconds">boot.gif 表示時間（秒）</label>
+      <input type="number" id="boot-seconds" min="0" max="15" step="0.5">
+      <label class="f">boot.gif（空なら paaosstore から取得して保存）</label>
+      <div class="row">
+        <button class="btn grow" id="btn-bootgif-file">boot.gifを選ぶ</button>
+        <button class="btn" id="btn-bootgif-clear">消す</button>
+      </div>
+      <p class="hint" id="bootgif-status"></p>
+      <label class="f">shutdown.png（空なら paaosstore から取得して保存）</label>
+      <div class="row">
+        <button class="btn grow" id="btn-shutdown-file">shutdown.pngを選ぶ</button>
+        <button class="btn" id="btn-shutdown-clear">消す</button>
+      </div>
+      <p class="hint" id="shutdown-status"></p>
+    </div>
+  </section>
+
+  <!-- 保存・ログ -->
+  <section class="cat-pane" data-pane="data">
+    <h2 class="cat-title">保存・ログ</h2>
+    <p class="cat-desc">マシン構成のバックアップと、動作ログです。</p>
+
+    <div class="group">
+      <h3>構成の書き出し</h3>
+      <div class="grid2">
+        <button class="btn" id="btn-export">構成だけ書き出す</button>
+        <button class="btn" id="btn-export-full">OS＋仮想ディスク込み</button>
+      </div>
+      <p class="hint">「構成だけ」にはOS本体とファイルは入りません。引っ越しや丸ごと保存には「OS＋仮想ディスク込み」を使ってください。</p>
+    </div>
+
+    <div class="group">
+      <h3>構成の読み込み</h3>
+      <button class="btn guide-main-btn" id="btn-import">構成ファイルを選んで読み込む</button>
+      <p class="hint">実フォルダの許可は書き出せません。読み込み後に「ストレージ」で選び直してください。</p>
+    </div>
+
+    <div class="group">
+      <h3>ログ</h3>
+      <p class="status" id="log"></p>
+    </div>
+  </section>
+</aside>
+<div id="panel-backdrop"></div>
+<main id="stage-wrap">
+  <div id="toolbar">
+    <span class="title" id="toolbar-title">PaaEmu</span>
+    <span class="pill off" id="toolbar-power">OFF</span>
+    <button class="btn small" id="btn-panel-open" type="button">設定</button>
+    <span class="grow"></span>
+    <button class="btn small" id="btn-vol-down">音量−</button>
+    <button class="btn small" id="btn-vol-up">音量＋</button>
+    <button class="btn small" id="btn-back">戻る</button>
+    <button class="btn small" id="btn-home">ホーム</button>
+    <button class="btn small" id="btn-recents">履歴</button>
+    <button class="btn small" id="btn-fullscreen">全画面</button>
+  </div>
+  <div id="stage">
+    <div id="sizer">
+      <div id="device">
+        <button class="side-btn" id="side-action" title="アクション" aria-label="アクション"></button>
+        <button class="side-btn" id="side-vol-up" title="音量＋" aria-label="音量＋"></button>
+        <button class="side-btn" id="side-vol-down" title="音量−" aria-label="音量−"></button>
+        <button class="side-btn" id="side-power" title="電源（長押し）" aria-label="電源"></button>
+        <div id="frame-body"></div>
+        <div id="screen">
+          <iframe id="os-frame" title="PaaOS" allow="autoplay; fullscreen; clipboard-read; clipboard-write"></iframe>
+          <div id="uefi"></div>
+          <div id="boot-splash">
+            <img id="boot-gif" alt="" hidden>
+            <div class="logo" id="boot-logo">PaaOS</div>
+            <div id="boot-bar"><i></i></div>
+            <div class="boot-sub" id="boot-sub">起動しています…</div>
+          </div>
+          <div id="shutdown-splash"><img id="shutdown-img" alt="" hidden></div>
+          <div id="brightness-layer"></div>
+          <div id="fold-hinge"></div>
+          <div id="camera"></div>
+          <div id="glass"></div>
+          <div id="screen-off" class="on"></div>
+        </div>
+        <div id="frame-edge"></div>
+      </div>
+    </div>
+    <div id="power-hint">電源ボタン<b>長押し</b>で起動</div>
+  </div>
+</main>
+<nav id="rail" aria-label="エミュレーター操作">
+  <button id="rail-power" title="電源（長押しでON/OFF・単押しでスリープ）">⏻</button>
+  <button id="rail-vol-up" title="音量＋">🔊</button>
+  <button id="rail-vol-down" title="音量−">🔉</button>
+  <div class="sep"></div>
+  <button id="rail-rotate" title="回転">⟳</button>
+  <button id="rail-back" title="戻る">◀</button>
+  <button id="rail-home" title="ホーム">●</button>
+  <button id="rail-recents" title="履歴">■</button>
+  <div class="sep"></div>
+  <button id="rail-fullscreen" title="全画面">⛶</button>
+</nav>
+</div>
+<input type="file" id="file-os" accept=".html,.htm,.zip" hidden>
+<input type="file" id="file-import" accept=".json,.paaemu" hidden>
+<input type="file" id="file-bootgif" accept="image/gif,image/png,image/jpeg,image/webp" hidden>
+<input type="file" id="file-shutdown" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const STORE_RAW='https://raw.githubusercontent.com/PaaPaaSeizin/paaosstore/main/';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number(v)||a));
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function log(m){const el=$('log');el.textContent=(new Date().toLocaleTimeString()+' '+m+'\n'+el.textContent).slice(0,3000);console.log('[PaaEmu]',m);}
+
+/* ---------- 機種プリセット ---------- */
+function dev(id,name,maker,type,w,h,o={}){return Object.assign({id,name,maker,type,model:'PAA-'+id.toUpperCase().replace(/-/g,''),width:w,height:h,dpr:3,refreshRate:120,radius:48,bezel:11,camera:'punch',dpi:420,safe:{top:0,right:0,bottom:0,left:0},cpu:'Paa Silicon X1',cores:8,clock:3.2,gpu:'Paa GPU',ramGB:12,storageGB:256,batteryMah:5000,network:'5G / Wi-Fi 7'},o);}
+const PRESETS=[
+ dev('entry-phone','エントリースマホ','Paa','phone',360,800,{dpr:2,refreshRate:60,radius:36,bezel:13,camera:'teardrop',dpi:320,safe:{top:0,right:0,bottom:0,left:0},cpu:'Paa Silicon E1',cores:8,clock:2.0,gpu:'Paa GPU E',ramGB:4,storageGB:64,batteryMah:5000,network:'4G / Wi-Fi 6'}),
+ dev('mid-phone','ミドルスマホ','Paa','phone',412,915,{dpr:2.5,dpi:420,refreshRate:90,radius:44,bezel:11,camera:'punch',dpi:420,safe:{top:0,right:0,bottom:0,left:0},cpu:'Paa Silicon M1',cores:8,clock:2.6,gpu:'Paa GPU M',ramGB:8,storageGB:128,batteryMah:5000,network:'5G / Wi-Fi 6'}),
+ dev('high-phone','ハイエンドスマホ','Paa','phone',440,956,{dpr:3,dpi:480,refreshRate:120,radius:52,bezel:10,camera:'punch',dpi:420,safe:{top:0,right:0,bottom:0,left:0},cpu:'Paa Silicon X1',cores:8,clock:3.4,gpu:'Paa GPU X',ramGB:12,storageGB:256,batteryMah:5400,network:'5G / Wi-Fi 7'}),
+ dev('high-tablet','ハイエンドタブレット','Paa','tablet',820,1180,{dpr:2,refreshRate:120,radius:30,bezel:12,camera:'none',dpi:264,safe:{top:0,right:0,bottom:0,left:0},cpu:'Paa Silicon X1',cores:10,clock:3.4,gpu:'Paa GPU X',ramGB:16,storageGB:512,batteryMah:10000,network:'5G / Wi-Fi 7'}),
+];
+const DEFAULT_CUSTOM=Object.assign({},PRESETS[1],{id:'custom',name:'カスタム機種',foldState:'open'});
+function defaultConfig(){return{
+ version:1,deviceId:'mid-phone',custom:structuredClone(DEFAULT_CUSTOM),zoom:'fit',
+ os:{kind:'none',name:'',version:'',provider:'PaaPaaSeizin',build:'',url:'',filename:'',savedAt:0,deliveryMode:'model'},
+ uefi:{bootSeconds:5,showLog:true,fastBoot:false,bootOrder:'internal',autoUpdate:false},
+ storage:{mode:'virtual',profile:'default',hostName:''},
+ settings:{brightness:.85,volume:.7,muted:false,orientation:'portrait',rotation:0,battery:86,charging:false,charger:'none',batteryHealth:'good',hingeAngle:180},
+ bootGif:{source:'store',url:STORE_RAW+'boot.gif',name:''}
+};}
+function normalizeCfg(c){c=Object.assign(defaultConfig(),c||{});
+ c.uefi=Object.assign(defaultConfig().uefi,c.uefi);c.storage=Object.assign(defaultConfig().storage,c.storage);
+ c.settings=Object.assign(defaultConfig().settings,c.settings);c.os=Object.assign(defaultConfig().os,c.os);
+ c.bootGif=Object.assign(defaultConfig().bootGif,c.bootGif);c.custom=Object.assign(structuredClone(DEFAULT_CUSTOM),c.custom);
+ return c;}
+let store={machines:[],activeId:''};
+try{const raw=localStorage.getItem('paaemu-store-v1');
+ if(raw)store=JSON.parse(raw);
+ else{const old=localStorage.getItem('paa-emulator-config-v1');
+  const c=normalizeCfg(old?JSON.parse(old):null);
+  store={machines:[{id:'vm-main',name:'PaaOSマシン',cfg:c}],activeId:'vm-main'};}
+}catch(e){store={machines:[{id:'vm-main',name:'PaaOSマシン',cfg:defaultConfig()}],activeId:'vm-main'};}
+if(!store.machines.length)store={machines:[{id:'vm-main',name:'PaaOSマシン',cfg:defaultConfig()}],activeId:'vm-main'};
+store.machines.forEach(m=>m.cfg=normalizeCfg(m.cfg));
+if(!store.machines.find(m=>m.id===store.activeId))store.activeId=store.machines[0].id;
+let machine=store.machines.find(m=>m.id===store.activeId);
+let cfg=machine.cfg;
+let saveTimer=null;
+function saveCfg(){clearTimeout(saveTimer);saveTimer=setTimeout(()=>{try{
+  localStorage.setItem('paaemu-store-v1',JSON.stringify(store));
+  localStorage.setItem('paa-emulator-config-v1',JSON.stringify(cfg));
+ }catch(e){log('構成の自動保存に失敗: '+e.message);}},80);}
+function osKey(){return 'osBlob:'+machine.id;}
+function hostKey(){return 'hostHandle:'+machine.id;}
+function device(){return cfg.deviceId==='custom'?cfg.custom:(PRESETS.find(d=>d.id===cfg.deviceId)||PRESETS[1]);}
+function foldPosture(angle){return angle<30?'closed':angle<=150?'half':'open';}
+function orientedDevice(){const d=structuredClone(device());const rot=((cfg.settings.rotation||0)%360+360)%360;d.rotation=rot;
+ if(d.type==='fold'){
+  const angle=clamp(cfg.settings.hingeAngle==null?180:cfg.settings.hingeAngle,0,180);
+  d.hingeAngle=angle;d.posture=foldPosture(angle);d.foldState=d.posture==='closed'?'closed':'open';
+  d.innerWidth=d.width;
+  if(d.posture==='closed')d.width=Math.max(300,Math.round(d.width*0.448));
+ }
+ d.orientation=(rot===90||rot===270)?'landscape':'portrait';
+ if(d.orientation==='landscape'&&d.height>d.width){[d.width,d.height]=[d.height,d.width];
+  const sf=d.safe||{top:0,right:0,bottom:0,left:0};
+  d.safe=rot===90?{top:sf.right,right:sf.bottom,bottom:sf.left,left:sf.top}
+                 :{top:sf.left,right:sf.top,bottom:sf.right,left:sf.bottom};}
+ else if(rot===180){const sf=d.safe||{top:0,right:0,bottom:0,left:0};
+  d.safe={top:sf.bottom,right:sf.left,bottom:sf.top,left:sf.right};}
+ return d;}
+
+/* ---------- IndexedDB ---------- */
+let dbPromise=null;
+function idb(){if(dbPromise)return dbPromise;dbPromise=new Promise((res,rej)=>{
+ const r=indexedDB.open('paa-emulator-v1',1);
+ r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('files');};
+ r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});return dbPromise;}
+async function kvGet(k){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}
+async function kvSet(k,v){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);});}
+async function kvDel(k){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=res;t.onerror=()=>rej(t.error);});}
+
+/* ============================================================
+   実エミュレーター構造
+   Firmware(UEFI/NVRAM=cfg) / PowerController / DisplayController
+   InputController(物理ボタン) / StorageController(仮想・実フォルダ)
+   Guest(PaaOS iframe) / Bus(postMessage)
+   ============================================================ */
+const Power={state:'off',sleeping:false,osBooted:false,osReady:false,firmwareAt:0,timers:[],bootStartedAt:0,splashDone:false,shutdownPromise:null};
+function later(fn,ms){const t=setTimeout(fn,ms);Power.timers.push(t);return t;}
+function clearTimers(){Power.timers.forEach(clearTimeout);Power.timers=[];}
+let osBlobUrl=null,bootGifUrl=null,hostHandle=null,uefiTab='main',firmwareLog=[];let pendingBootAsset=null;
+
+/* ---------- StorageController: 仮想ディスク ---------- */
+const VDisk={
+ /* マシンごとに仮想ストレージは別々。キー接頭辞はマシンIDで分離する */
+ prefix(){return 'vm:'+machine.id+'\n';},
+ legacyPrefix(){return (cfg.storage.profile||'default')+'\n';},
+ async migrateLegacy(){
+  if(cfg.storage.migratedFor===machine.id)return;
+  const db=await idb();
+  const rows=await new Promise((res,rej)=>{const out=[];const q=db.transaction('files').objectStore('files').openCursor();
+   q.onsuccess=()=>{const c=q.result;if(!c)return res(out);
+    if(String(c.key).startsWith(this.legacyPrefix()))out.push(c.value);c.continue();};q.onerror=()=>rej(q.error);});
+  const mine=await this.all();
+  if(rows.length&&!mine.length){
+   for(const r of rows)await this.put(r);
+   log('仮想ストレージをマシン専用へ移行: '+rows.length+'件（旧プロファイル「'+cfg.storage.profile+'」）');
+  }
+  cfg.storage.migratedFor=machine.id;saveCfg();
+ },
+ key(p){return this.prefix()+p;},
+ async all(){const db=await idb();return new Promise((res,rej)=>{const out=[];const q=db.transaction('files').objectStore('files').openCursor();
+   q.onsuccess=()=>{const c=q.result;if(!c)return res(out);if(String(c.key).startsWith(this.prefix()))out.push(c.value);c.continue();};q.onerror=()=>rej(q.error);});},
+ async get(p){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction('files').objectStore('files').get(this.key(p));q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error);});},
+ async put(rec){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('files','readwrite');t.objectStore('files').put(rec,this.key(rec.path));t.oncomplete=res;t.onerror=()=>rej(t.error);});},
+ async usage(){return (await this.all()).reduce((a,r)=>a+(r.size||0),0);},
+ async stat(p){if(!p)return{exists:true,kind:'directory',name:machine.name||cfg.storage.profile};
+   const r=await this.get(p);if(r)return{exists:true,kind:r.kind,name:r.name,size:r.size||0,updated:r.updated};
+   const all=await this.all();if(all.some(x=>x.path.startsWith(p+'/')))return{exists:true,kind:'directory',name:p.split('/').pop()};
+   return{exists:false};},
+ async list(p){const all=await this.all();const map=new Map();const pre=p?p+'/':'';
+   for(const r of all){if(!r.path.startsWith(pre))continue;const rest=r.path.slice(pre.length);if(!rest)continue;
+     const parts=rest.split('/');const name=parts[0];
+     if(parts.length>1)map.set(name,{name,kind:'directory'});
+     else if(!map.has(name)||r.kind==='file')map.set(name,{name,kind:r.kind,size:r.size||0});}
+   return[...map.values()].sort((a,b)=>(a.kind===b.kind?a.name.localeCompare(b.name):a.kind==='directory'?-1:1));},
+ async mkdir(p){if(!p)throw new Error('パスが空です');const parts=p.split('/');let cur='';
+   for(const part of parts){cur=cur?cur+'/'+part:part;const r=await this.get(cur);
+     if(r&&r.kind==='file')throw new Error(cur+' はファイルです');
+     if(!r)await this.put({kind:'directory',name:part,path:cur,size:0,updated:Date.now()});}
+   return{ok:true};},
+ async read(p){const r=await this.get(p);if(!r||r.kind!=='file')return{exists:false};
+   return{exists:true,blob:r.blob,type:r.type||(r.blob&&r.blob.type)||'',size:r.size||0,updated:r.updated};},
+ async write(p,blob,onlyIfMissing){const old=await this.get(p);
+   if(old&&old.kind==='directory')throw new Error(p+' はフォルダです');
+   if(onlyIfMissing&&old)return{ok:true,exists:true};
+   const cap=(device().storageGB||256)*1024*1024*1024;
+   const used=await this.usage();const next=used-(old?old.size||0:0)+(blob?blob.size:0);
+   if(next>cap){const e=new Error('仮想ディスク容量不足（'+device().storageGB+'GB）');e.name='QuotaExceededError';throw e;}
+   const parent=p.split('/').slice(0,-1).join('/');if(parent)await this.mkdir(parent);
+   await this.put({kind:'file',name:p.split('/').pop(),path:p,blob:blob||new Blob([]),type:blob?blob.type:'',size:blob?blob.size:0,updated:Date.now()});
+   return{ok:true,size:blob?blob.size:0};},
+ async remove(p,recursive){if(!p)throw new Error('ルートは削除できません');const st=await this.stat(p);if(!st.exists)return{exists:false};
+   const all=await this.all();const targets=all.filter(r=>r.path===p||r.path.startsWith(p+'/'));
+   if(st.kind==='directory'&&targets.length>1&&!recursive)throw new Error('フォルダが空ではありません');
+   const db=await idb();await new Promise((res,rej)=>{const t=db.transaction('files','readwrite');const s=t.objectStore('files');
+     targets.forEach(r=>s.delete(this.key(r.path)));t.oncomplete=res;t.onerror=()=>rej(t.error);});
+   return{exists:true};},
+ async wipe(){const all=await this.all();const db=await idb();
+   await new Promise((res,rej)=>{const t=db.transaction('files','readwrite');const s=t.objectStore('files');
+     all.forEach(r=>s.delete(this.key(r.path)));t.oncomplete=res;t.onerror=()=>rej(t.error);});}
+};
+/* ---------- StorageController: 実フォルダ（共有フォルダデバイス方式） ----------
+   現実のエミュレーターと同じく、ゲストOSはホストのフォルダを直接触れない。
+   ハンドルはエミュレーターが保持し、OSのRPC要求に応じて読み書きして返す。
+   RPCのopと戻り値の形は仮想ディスク（VDisk）と完全に同一。 */
+const HostDisk={
+ root(){
+  if(!hostHandle){const e=new Error('実フォルダが選択されていません。エミュレーター側で実フォルダを選んで許可してください');e.name='NotAllowedError';throw e;}
+  return hostHandle;
+ },
+ async dirAt(parts,create){
+  let dir=this.root();
+  for(let i=0;i<parts.length;i++){
+   try{dir=await dir.getDirectoryHandle(parts[i],{create:!!create});}
+   catch(e){
+    if(e.name==='TypeMismatchError')throw new Error(parts.slice(0,i+1).join('/')+' はファイルです');
+    throw e;
+   }
+  }
+  return dir;
+ },
+ async entryAt(p){
+  const parts=p.split('/');const name=parts[parts.length-1];
+  let parent;
+  try{parent=await this.dirAt(parts.slice(0,-1),false);}
+  catch(e){if(e.name==='NotFoundError')return null;throw e;}
+  try{return{kind:'file',handle:await parent.getFileHandle(name),parent,name};}
+  catch(e){if(e.name!=='NotFoundError'&&e.name!=='TypeMismatchError')throw e;}
+  try{return{kind:'directory',handle:await parent.getDirectoryHandle(name),parent,name};}
+  catch(e){if(e.name==='NotFoundError'||e.name==='TypeMismatchError')return null;throw e;}
+ },
+ async stat(p){
+  if(!p)return{exists:true,kind:'directory',name:this.root().name||cfg.storage.hostName||machine.name};
+  const en=await this.entryAt(p);if(!en)return{exists:false};
+  if(en.kind==='file'){const f=await en.handle.getFile();
+   return{exists:true,kind:'file',name:en.name,size:f.size,updated:f.lastModified};}
+  return{exists:true,kind:'directory',name:en.name,size:0};
+ },
+ async list(p){
+  let dir;
+  try{dir=await this.dirAt(p?p.split('/'):[] ,false);}
+  catch(e){if(e.name==='NotFoundError')return[];if(/はファイルです$/.test(e.message))return[];throw e;}
+  const out=[];
+  for await(const e of dir.values()){
+   if(e.kind==='file'){let size=0;try{size=(await e.getFile()).size;}catch(err){}
+    out.push({name:e.name,kind:'file',size});}
+   else out.push({name:e.name,kind:'directory'});
+  }
+  return out.sort((a,b)=>(a.kind===b.kind?a.name.localeCompare(b.name):a.kind==='directory'?-1:1));
+ },
+ async mkdir(p){
+  if(!p)throw new Error('パスが空です');
+  await this.dirAt(p.split('/'),true);
+  return{ok:true};
+ },
+ async read(p){
+  const en=await this.entryAt(p);
+  if(!en||en.kind!=='file')return{exists:false};
+  const f=await en.handle.getFile();
+  return{exists:true,blob:f,type:f.type||'',size:f.size,updated:f.lastModified};
+ },
+ async write(p,blob,onlyIfMissing){
+  if(!p)throw new Error('パスが空です');
+  const en=await this.entryAt(p);
+  if(en&&en.kind==='directory')throw new Error(p+' はフォルダです');
+  if(onlyIfMissing&&en)return{ok:true,exists:true};
+  const parts=p.split('/');
+  const parent=await this.dirAt(parts.slice(0,-1),true);
+  const fh=await parent.getFileHandle(parts[parts.length-1],{create:true});
+  const w=await fh.createWritable();
+  try{await w.write(blob||new Blob([]));await w.close();}
+  catch(e){try{await w.abort();}catch(err){}throw e;}
+  return{ok:true,size:blob?blob.size:0};
+ },
+ async remove(p,recursive){
+  if(!p)throw new Error('ルートは削除できません');
+  const en=await this.entryAt(p);
+  if(!en)return{exists:false};
+  if(en.kind==='directory'&&!recursive){
+   for await(const child of en.handle.values()){void child;throw new Error('フォルダが空ではありません');}
+  }
+  await en.parent.removeEntry(en.name,{recursive:!!recursive});
+  return{exists:true};
+ }
+};
+function validRpcPath(p){
+ if(typeof p!=='string')return false;
+ if(p==='')return true;
+ if(p.startsWith('/')||p.includes('\\')||p.includes('\n'))return false;
+ return p.split('/').every(seg=>seg!==''&&seg!=='.'&&seg!=='..');
+}
+async function handleRpc(msg){
+ if(!validRpcPath(msg.path||'')){sendToOS({type:'rpc-result',id:msg.id,ok:false,error:'不正なパス: '+msg.path,errorName:'TypeMismatchError'});return;}
+ const reply=(ok,value,err)=>sendToOS({type:'rpc-result',id:msg.id,ok,value,error:err?String(err.message||err):undefined,errorName:err&&err.name});
+ try{let v;
+  /* 裏付けが仮想ディスクでも実フォルダでも、ゲストから見えるのは同じRPCストレージ */
+  const disk=cfg.storage.mode==='host'?HostDisk:VDisk;
+  if(msg.op==='stat')v=await disk.stat(msg.path||'');
+  else if(msg.op==='list')v={entries:await disk.list(msg.path||'')};
+  else if(msg.op==='mkdir')v=await disk.mkdir(msg.path);
+  else if(msg.op==='readFile')v=await disk.read(msg.path);
+  else if(msg.op==='writeFile')v=await disk.write(msg.path,msg.blob,msg.onlyIfMissing);
+  else if(msg.op==='remove')v=await disk.remove(msg.path,msg.recursive);
+  else throw new Error('unknown rpc '+msg.op);
+  reply(true,v);
+ }catch(e){reply(false,null,e);}
+}
+
+/* ---------- ZIP（CDNなし・ローカル動作） ---------- */
+async function unzipEntries(blob){
+ const buf=await blob.arrayBuffer();const dv=new DataView(buf);const u8=new Uint8Array(buf);
+ let eocd=-1;for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}}
+ if(eocd<0)throw new Error('ZIP形式ではありません');
+ const count=dv.getUint16(eocd+10,true);let off=dv.getUint32(eocd+16,true);const entries=new Map();const dec=new TextDecoder();
+ for(let n=0;n<count;n++){
+  if(dv.getUint32(off,true)!==0x02014b50)break;
+  const method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true),usize=dv.getUint32(off+24,true);
+  const nlen=dv.getUint16(off+28,true),elen=dv.getUint16(off+30,true),clen=dv.getUint16(off+32,true);
+  const lhoff=dv.getUint32(off+42,true);const name=dec.decode(u8.subarray(off+46,off+46+nlen));
+  entries.set(name,{method,csize,usize,lhoff});
+  off+=46+nlen+elen+clen;
+ }
+ async function extract(name){
+  const e=entries.get(name);if(!e)return null;
+  const nlen=dv.getUint16(e.lhoff+26,true),elen=dv.getUint16(e.lhoff+28,true);
+  const start=e.lhoff+30+nlen+elen;const data=u8.subarray(start,start+e.csize);
+  if(e.method===0)return new Blob([data]);
+  if(e.method===8){
+   if(typeof DecompressionStream==='undefined')throw new Error('このブラウザはZIP展開に未対応です');
+   const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+   return await new Response(stream).blob();
+  }
+  throw new Error('未対応のZIP圧縮方式: '+e.method);
+ }
+ return{names:[...entries.keys()],extract};
+}
+async function osHtmlFromBlob(blob,filename){
+ const isZip=/\.zip$/i.test(filename||'')||blob.type.includes('zip');
+ if(!isZip)return blob;
+ const zip=await unzipEntries(blob);
+ const name=zip.names.find(n=>/(^|\/)os\.html$/i.test(n))||zip.names.find(n=>/\.html$/i.test(n));
+ if(!name)throw new Error('zip内に os.html がありません');
+ return await zip.extract(name);
+}
+function guessOsMeta(htmlText,filename){
+ const title=(htmlText.match(/<title>([^<]+)<\/title>/i)||[])[1]||'';
+ const ver=(htmlText.match(/PaaOS[^<]{0,30}?(\d+\.\d+(?:\.\d+)?)/i)||[])[1]||'';
+ return{name:title.trim()||String(filename||'PaaOS').replace(/\.(zip|html?)$/i,''),version:ver};
+}
+async function installOS(blob,meta={},opts={}){
+ const html=await osHtmlFromBlob(blob,meta.filename||meta.name||'');
+ const text=await html.slice(0,200000).text();const guessed=guessOsMeta(text,meta.filename||meta.name);
+ const newOs={kind:meta.kind||'file',name:meta.name||guessed.name||'PaaOS',version:meta.version||guessed.version||'',
+  provider:meta.provider||'PaaPaaSeizin',build:meta.build||'',url:meta.url||'',filename:meta.filename||'',
+  savedAt:Date.now(),deliveryMode:meta.deliveryMode||cfg.os.deliveryMode||'model'};
+ await kvSet(osKey(),new Blob([html],{type:'text/html'}));
+ cfg.os=newOs;
+ saveCfg();refreshOsStatus();
+ log('OSを保存: '+cfg.os.name+' '+cfg.os.version+'（次回から自動起動）');
+ if(Power.state==='running'&&!opts.noReboot)reboot();
+ else if(Power.state==='uefi')renderUefi();
+ else if(Power.state==='booting')log('起動中のため、新しいOSは次回起動から反映されます');
+ return cfg.os;
+}
+async function checkAutoUpdate(){
+ /* モデルを自動選別してアップデートを配信する（手で選ばせない） */
+ try{
+  const r=await fetch(STORE_RAW+'UPINFO.json',{cache:'no-cache'});
+  if(!r.ok)return;
+  const info=await r.json();
+  if(info.version&&cfg.os.version&&info.version!==cfg.os.version){
+   log('アップデート検出: '+cfg.os.version+' → '+info.version+'（モデル: '+(device().model||'Generic')+'）');
+   /* 互換性: 従来方式OSには従来方式のアプデだけ。新方式は来ない */
+   await fetchStoreOS(cfg.os.deliveryMode==='legacy');
+  }
+ }catch(e){}
+}
+async function fetchStoreOS(legacyOnly){
+ /* 配信構造: <バージョン>/<モデル>/os.zip → <バージョン>/Generic/os.zip → UPINFO */
+ if(!legacyOnly)try{
+  const infoRes0=await fetch(STORE_RAW+'UPINFO.json',{cache:'no-cache'});
+  if(infoRes0.ok){
+   const info0=await infoRes0.json();
+   const ver=String(info0.version||'').replace(/^PG\./,'').replace(/\.\d+\.R$/,'');
+   const dir=(info0.delivery&&info0.delivery.versionDir)||('PaaOS Glide '+ver);
+   const model=device().model||'';
+   const candidates=model?[dir+'/'+model+'/os.zip',dir+'/Generic/os.zip']:[dir+'/Generic/os.zip'];
+   for(const path of candidates){
+    const r=await fetch(STORE_RAW+path.split('/').map(encodeURIComponent).join('/'),{cache:'no-cache'}).catch(()=>null);
+    if(r&&r.ok){
+     log('モデル別OSを取得: '+path);
+     await installOS(await r.blob(),{kind:'store',name:dir,version:info0.version,filename:'os.zip',url:STORE_RAW+path,deliveryMode:'model'});
+     return;
+    }
+   }
+  }
+ }catch(e){}
+ const model=device().model||'';
+ log('paaosstoreを確認中…'+(model?'（モデル: '+model+'）':''));
+ let infoRes=model?await fetch(STORE_RAW+'UPINFO-'+encodeURIComponent(model)+'.json',{cache:'no-cache'}).catch(()=>null):null;
+ if(!infoRes||!infoRes.ok){
+  if(model)log('モデル専用OSが無いため、共通OSを取得します');
+  infoRes=await fetch(STORE_RAW+'UPINFO.json',{cache:'no-cache'});
+ }
+ if(!infoRes.ok)throw new Error('UPINFO取得失敗 HTTP '+infoRes.status);
+ const info=await infoRes.json();
+ log('最新OS: '+info.version+' / '+info.filename+' を取得中…');
+ const zipRes=await fetch(STORE_RAW+encodeURIComponent(info.filename));
+ if(!zipRes.ok)throw new Error('OS取得失敗 HTTP '+zipRes.status);
+ const blob=await zipRes.blob();
+ await installOS(blob,{kind:'store',name:String(info.filename).replace(/^UP_/,'').replace(/\.zip$/i,''),
+  version:info.version,filename:info.filename,url:STORE_RAW+encodeURIComponent(info.filename),deliveryMode:'legacy'});
+}
+async function refreshOsStatus(){
+ const blob=await kvGet(osKey()).catch(()=>null);
+ $('os-status').textContent=blob&&cfg.os.kind!=='none'
+  ?'保存済み: '+cfg.os.name+(cfg.os.version?' '+cfg.os.version:'')+'\n取得元: '+cfg.os.kind+' / '+(blob.size/1024).toFixed(0)+' KB\n電源長押しで自動起動します'
+  :'未選択（電源を入れるとブートメディア案内が出ます）';
+ return blob;
+}
+
+/* ---------- DisplayController ---------- */
+function renderDevice(){
+ const d=orientedDevice();const bezel=clamp(d.bezel,0,40);
+ const fw=d.width+bezel*2,fh=d.height+bezel*2;
+ const stage=$('stage');const availW=Math.max(220,stage.clientWidth-44),availH=Math.max(220,stage.clientHeight-64);
+ let scale=cfg.zoom==='fit'?Math.min(availW/fw,availH/fh,1.6):Number(cfg.zoom)||1;
+ const sizer=$('sizer');sizer.style.width=(fw*scale)+'px';sizer.style.height=(fh*scale)+'px';
+ const el=$('device');el.style.width=fw+'px';el.style.height=fh+'px';el.style.transform='scale('+scale+')';
+ el.style.setProperty('--frame-radius',(d.radius+bezel)+'px');
+ el.style.setProperty('--screen-radius',d.radius+'px');
+ const screen=$('screen');screen.style.left=bezel+'px';screen.style.top=bezel+'px';
+ screen.style.width=d.width+'px';screen.style.height=d.height+'px';
+ /* 物理ボタン: 見た目は7pxのバー、当たり判定は22px（押しやすさ優先） */
+ const bw=22;const rot=d.rotation||0;
+ const place=(id,side,pos,len)=>{const b=$(id);b.style.display='block';b.dataset.side=side;
+  if(side==='left'||side==='right'){b.style.width=bw+'px';b.style.height=len+'px';b.style.top=pos+'px';
+   b.style.left=side==='left'?(-16)+'px':(fw-6)+'px';}
+  else{b.style.height=bw+'px';b.style.width=len+'px';b.style.left=pos+'px';
+   b.style.top=side==='top'?(-16)+'px':(fh-6)+'px';}};
+ const hideBtn=id=>{$(id).style.display='none';};
+ if(d.type==='tv'||d.type==='desktop'){
+  hideBtn('side-action');hideBtn('side-vol-up');hideBtn('side-vol-down');
+  place('side-power','bottom',Math.round(fw*.88),90);
+ }else if(d.type==='watch'){
+  hideBtn('side-vol-up');hideBtn('side-vol-down');
+  place('side-action','right',Math.round(fh*.30),54);
+  place('side-power','right',Math.round(fh*.52),84);
+ }else if(rot===0){place('side-action','left',Math.round(fh*.15),64);place('side-vol-up','right',Math.round(fh*.16),84);
+  place('side-vol-down','right',Math.round(fh*.16)+94,84);place('side-power','right',Math.round(fh*.16)+198,112);}
+ else if(rot===180){place('side-action','right',Math.round(fh*.76),64);place('side-vol-up','left',Math.round(fh*.72),84);
+  place('side-vol-down','left',Math.round(fh*.72)-94,84);place('side-power','left',Math.round(fh*.72)-198,112);}
+ else if(rot===90){place('side-action','bottom',Math.round(fw*.14),64);place('side-vol-up','top',Math.round(fw*.58),84);
+  place('side-vol-down','top',Math.round(fw*.58)+94,84);place('side-power','top',Math.round(fw*.58)+198,112);}
+ else{place('side-action','top',Math.round(fw*.78),64);place('side-vol-up','bottom',Math.round(fw*.34),84);
+  place('side-vol-down','bottom',Math.round(fw*.34)-94,84);place('side-power','bottom',Math.round(fw*.34)-198,112);}
+ /* カメラ：#screen の内側座標で正確に中央。回転時は辺の中央へ回る */
+ const cam=$('camera');cam.style.display=d.camera==='none'?'none':'block';
+ const camPos=d.cameraPos||'center';
+ const camFrac=camPos==='left'?0.14:camPos==='right'?0.86:0.5;const camX=d.cameraX||0;
+ const camCenter=(w,h,edgeInset)=>{
+  cam.style.width=w+'px';cam.style.height=h+'px';
+  if(rot===0){cam.style.left=(d.width*camFrac-w/2+camX)+'px';cam.style.top=edgeInset+'px';cam.style.transform='';}
+  else if(rot===180){cam.style.left=(d.width*(1-camFrac)-w/2-camX)+'px';cam.style.top=(d.height-h-edgeInset)+'px';cam.style.transform='rotate(180deg)';}
+  else if(rot===90){cam.style.left=(edgeInset+(h-w)/2)+'px';cam.style.top=(d.height*camFrac-h/2+camX)+'px';cam.style.transform='rotate(90deg)';}
+  else{cam.style.left=(d.width-edgeInset-(h+w)/2)+'px';cam.style.top=(d.height*(1-camFrac)-h/2-camX)+'px';cam.style.transform='rotate(-90deg)';}};
+ const camSize=clamp(d.cameraSize||20,8,60),camOff=d.cameraOffset==null?12:clamp(d.cameraOffset,0,60);
+ if(d.camera==='punch'){cam.style.clipPath='none';cam.style.borderRadius='50%';camCenter(camSize,camSize,camOff);}
+ else if(d.camera==='teardrop'){cam.style.borderRadius='0';
+  const tw=Math.round(camSize*1.6),th=Math.round(camSize*1.35);
+  cam.style.clipPath='path("M0 0 H'+tw+' C'+tw+' '+Math.round(th*.55)+' '+Math.round(tw*.78)+' '+th+' '+Math.round(tw/2)+' '+th+' C'+Math.round(tw*.22)+' '+th+' 0 '+Math.round(th*.55)+' 0 0 Z")';camCenter(tw,th,0);}
+ else if(d.camera==='island'){cam.style.clipPath='none';cam.style.borderRadius='99px';camCenter(Math.round(camSize*6.1),Math.round(camSize*1.7),camOff);}
+ else if(d.camera==='notch'){cam.style.clipPath='none';cam.style.borderRadius='0 0 20px 20px';camCenter(Math.round(camSize*8.4),Math.round(camSize*1.4),0);}
+ /* 折りたたみのヒンジ */
+ const hinge=$('fold-hinge');
+ if(d.type==='fold'&&d.posture!=='closed'){
+  hinge.style.display='block';
+  if(rot===90||rot===270){hinge.style.left='0';hinge.style.width='100%';hinge.style.height='14px';
+   hinge.style.top='calc(50% - 7px)';hinge.style.background='linear-gradient(180deg,transparent,rgba(0,0,0,.28) 46%,rgba(255,255,255,.10) 50%,rgba(0,0,0,.28) 54%,transparent)';}
+  else{hinge.style.top='0';hinge.style.height='100%';hinge.style.width='14px';
+   hinge.style.left='calc(50% - 7px)';hinge.style.background='';}
+ }else hinge.style.display='none';
+ $('btn-rotate').textContent='回転 '+(rot)+'°';
+ $('toolbar-title').textContent=d.name+' · '+d.width+'×'+d.height;
+ $('device-summary').textContent=d.maker+' / '+d.type+' / '+d.width+'×'+d.height+' @'+d.refreshRate+'Hz / '+d.cpu+' / RAM '+d.ramGB+'GB / '+d.storageGB+'GB';
+ applyBrightnessLayer();
+}
+function applyBrightnessLayer(){
+ const running=Power.state==='running'||Power.state==='booting';
+ $('brightness-layer').style.opacity=running?'0':String((1-cfg.settings.brightness)*.84);
+ $('brightness').value=Math.round(cfg.settings.brightness*100);
+ $('brightness-val').textContent=Math.round(cfg.settings.brightness*100)+'%';
+ $('volume').value=Math.round((cfg.settings.muted?0:cfg.settings.volume)*100);
+ $('volume-val').textContent=(cfg.settings.muted?'ミュート':Math.round(cfg.settings.volume*100)+'%');
+}
+function setPowerUi(){renderVmList();
+ const on=Power.state!=='off';
+ const label=Power.state==='off'?'OFF':Power.sleeping?'スリープ':Power.state.toUpperCase();
+ [$('power-pill'),$('toolbar-power')].forEach(p=>{p.textContent=label;p.className='pill '+(on?'on':'off');});
+ $('screen-off').classList.toggle('on',Power.state==='off'||Power.sleeping);
+ $('power-hint').style.display=Power.state==='off'?'block':'none';
+ /* 状態に合わないボタンは押せない表示にする */
+ const running=Power.state==='running';
+ ['btn-back','btn-home','btn-recents','rail-back','rail-home','rail-recents'].forEach(id=>{
+  const el=$(id);if(el){el.disabled=!running;el.style.opacity=running?'':'0.35';}});
+ ['btn-vol-up','btn-vol-down','rail-vol-up','rail-vol-down'].forEach(id=>{
+  const el=$(id);if(el){el.disabled=Power.state==='off';el.style.opacity=Power.state==='off'?'0.35':'';}});
+ applyBrightnessLayer();
+}
+function sendToOS(msg){
+ const f=$('os-frame');if(!f.contentWindow)return;
+ msg.ns='paa-emu';msg.v=1;msg.from='emulator';
+ try{f.contentWindow.postMessage(msg,'*');}catch(e){}
+}
+function devicePayload(){const d=orientedDevice();return Object.assign({},d,{
+ battery:cfg.settings.battery,charging:cfg.settings.charging,
+ charger:cfg.settings.charger||'none',batteryHealth:cfg.settings.batteryHealth||'good',
+ network:cfg.settings.networkOverride||d.network});}
+function sendSettings(hud){sendToOS({type:'settings',settings:Object.assign({},cfg.settings),showHud:hud});applyBrightnessLayer();}
+function sendDevice(){sendToOS({type:'device',device:devicePayload()});}
+
+/* ---------- Firmware / UEFI ---------- */
+function fwLog(m){firmwareLog.push(m);if(firmwareLog.length>14)firmwareLog.shift();}
+function showUefi(html){const u=$('uefi');const d=orientedDevice();u.classList.toggle('small',d.width<300||d.height<340);u.innerHTML=html;u.classList.add('on');}
+function hideUefi(){$('uefi').classList.remove('on');$('uefi').innerHTML='';}
+function firmwareSplash(){
+ const d=orientedDevice();
+ const small=d.width<300||d.height<340;
+ const titlePx=Math.round(Math.max(20,Math.min(58,d.width*0.19)));
+ showUefi('<div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:'+(small?7:12)+'px;text-align:center;padding:'+(small?'14px 16px':'24px')+';background:#000;box-sizing:border-box;overflow:hidden">'
+  +'<div style="font-size:'+titlePx+'px;font-weight:800;text-align:center;line-height:1.1;max-width:100%">PaaEmu</div>'
+  +'<div style="color:#93a4bd;font-size:'+(small?10:12)+'px;line-height:'+(small?1.55:1.8)+';max-width:100%">'+esc(d.maker)+' '+esc(d.name)+'<br>UEFI Firmware 1.0<br>'
+  +'<b style="color:#fff">3秒以内に電源ボタンを押すとUEFI設定</b><br>Del / F2: 設定　F12: ブートメニュー</div>'
+  +(cfg.uefi.showLog?'<div class="bootlog" style="text-align:left;max-width:100%;overflow:hidden">'+esc(firmwareLog.join('\n'))+'</div>':'')
+  +'</div>');
+}
+function noMediaScreen(){
+ Power.state='no-media';setPowerUi();
+ uefiShell('Boot Manager',
+  '<p class="uefi-note">No bootable device.<br>起動できるOSが保存されていません。</p>'
+  +uefiMenu([['store','Boot from paaosstore (fetch latest OS)'],
+   ['file','Boot from File (select .html / .zip)'],
+   ['setup','UEFI Setup'],['off','Power Off']])
+  +'<p class="uefi-note" id="no-media-status"></p>');
+ bindUefiActions();
+}
+/* UEFI は実機（TianoCore）同様、ブートとファームウェア設定だけ。
+   機種・外観・カメラ・バッテリー等のハードウェア設定はここでは変えられない。
+   それらはエミュレーター側（左パネル）の仕事。 */
+let uefiSel=0;
+function uefiShell(title,body){
+ showUefi('<div class="uefi-head"><b>'+esc(title)+'</b><span>Paa UEFI Firmware 1.0</span></div>'
+  +'<div class="uefi-body">'+body+'</div>'
+  +'<div class="uefi-foot">↑↓: 選択　Enter: 決定　Esc: 戻る　F10: 保存して起動</div>');
+ bindUefiActions();bindUefiInputs();uefiApplySel();
+}
+function uefiMenu(items){
+ return '<div class="uefi-menu">'+items.map((it,i)=>
+  '<button data-uefi-act="'+it[0]+'"'+(it[2]?' disabled':'')+'>'+esc(it[1])+'</button>').join('')+'</div>';
+}
+function uefiApplySel(){
+ const btns=[...document.querySelectorAll('.uefi-menu button:not(:disabled)')];
+ if(!btns.length)return;
+ uefiSel=Math.max(0,Math.min(uefiSel,btns.length-1));
+ btns.forEach((b,i)=>b.classList.toggle('sel',i===uefiSel));
+}
+async function renderUefi(){
+ Power.state='uefi';setPowerUi();
+ const d=device();
+ if(uefiTab==='main'){
+  const used=cfg.storage.mode==='virtual'?await VDisk.usage().catch(()=>0):0;
+  if(Power.state!=='uefi'||uefiTab!=='main')return;
+  uefiShell('PaaEmu UEFI Setup',
+   '<dl class="kv">'
+   +'<dt>Machine</dt><dd>'+esc(d.maker)+' '+esc(d.name)+'</dd>'
+   +'<dt>CPU</dt><dd>'+esc(d.cpu)+' / '+d.cores+' cores / '+d.clock+'GHz</dd>'
+   +'<dt>Memory</dt><dd>'+d.ramGB+' GB</dd>'
+   +'<dt>Storage</dt><dd>'+d.storageGB+' GB ('+(cfg.storage.mode==='host'?'host folder':'virtual disk')+')'
+   +(cfg.storage.mode==='virtual'?' / used '+(used/1024/1024).toFixed(1)+' MB':'')+'</dd>'
+   +'<dt>Battery</dt><dd>'+cfg.settings.battery+'% / '+d.batteryMah+'mAh'+(cfg.settings.charging?' / charging ('+esc(cfg.settings.charger||'ac')+')':'')+'</dd>'
+   +'<dt>Boot device</dt><dd>'+(cfg.os.kind==='none'?'none':esc(cfg.os.name+' '+cfg.os.version))+'</dd></dl>'
+   +'<h3>Select Item</h3>'
+   +uefiMenu([['continue','Continue'],['boot-manager','Boot Manager'],
+     ['device-manager','Device Manager'],['boot-maintenance','Boot Maintenance Manager'],
+     ['reset','Reset']])
+   +'<p class="uefi-note">ハードウェア設定はUEFIでは変更できません。エミュレーター側のパネルで設定してください。</p>');
+ }else if(uefiTab==='boot'){
+  uefiShell('Boot Manager',
+   uefiMenu([
+    ['boot-now',(cfg.os.kind==='none'?'PaaOS (no bootable device)':'PaaOS Boot Manager — '+cfg.os.name+' '+cfg.os.version),cfg.os.kind==='none'],
+    ['store','Boot from paaosstore (fetch latest OS)'],
+    ['file','Boot from File (select .html / .zip)'],
+    ['back','Back']])
+   +'<p class="uefi-note" id="uefi-status"></p>');
+ }else if(uefiTab==='device'){
+  const used=cfg.storage.mode==='virtual'?await VDisk.usage().catch(()=>0):0;
+  if(Power.state!=='uefi'||uefiTab!=='device')return;
+  uefiShell('Device Manager',
+   '<dl class="kv">'
+   +'<dt>Display</dt><dd>'+d.width+' x '+d.height+' / '+(d.dpi||420)+'dpi / '+d.refreshRate+'Hz</dd>'
+   +'<dt>GPU</dt><dd>'+esc(d.gpu)+'</dd>'
+   +'<dt>Storage controller</dt><dd>'+(cfg.storage.mode==='host'?'Host folder: '+esc(cfg.storage.hostName||'(not selected)'):'Virtual disk: '+esc(cfg.storage.profile)+' / used '+(used/1024/1024).toFixed(1)+' MB')+'</dd>'
+   +'<dt>Network</dt><dd>'+esc(cfg.settings.networkOverride||d.network)+'</dd>'
+   +'<dt>Battery</dt><dd>'+cfg.settings.battery+'% / health: '+esc(cfg.settings.batteryHealth||'good')+'</dd></dl>'
+   +'<p class="uefi-note">ここは表示のみです。ハードウェアの構成変更は電源OFF時にエミュレーター側で行います。</p>'
+   +uefiMenu([['back','Back']]));
+ }else if(uefiTab==='maintenance'){
+  uefiShell('Boot Maintenance Manager',
+   '<label class="f"><input type="checkbox" data-set="uefi.fastBoot" '+(cfg.uefi.fastBoot?'checked':'')+'> Fast Boot（ファームウェア画面を短縮）</label>'
+   +'<label class="f">Boot order</label><select data-set="uefi.bootOrder">'
+   +'<option value="internal" '+(cfg.uefi.bootOrder==='internal'?'selected':'')+'>Internal storage (PaaOS)</option>'
+   +'<option value="store" '+(cfg.uefi.bootOrder==='store'?'selected':'')+'>paaosstore first</option>'
+   +'<option value="file" '+(cfg.uefi.bootOrder==='file'?'selected':'')+'>Boot from File first</option></select>'
+   +'<label class="f">Boot animation (boot.gif) seconds</label><input type="number" min="0" max="15" step="0.5" data-set="uefi.bootSeconds" value="'+cfg.uefi.bootSeconds+'">'
+   +'<p class="uefi-note">電源ON直後の3秒間（Fast Boot時は0.8秒）に電源ボタン / Del / F2 でUEFI、F12でBoot Managerに入ります。</p>'
+   +uefiMenu([['save-boot','Save & Exit (boot)'],['back','Back']]));
+ }else{
+  uefiTab='main';renderUefi();
+ }
+}
+function setPath(obj,path,value){const p=path.split('.');let o=obj;for(let i=0;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=value;}
+function bindUefiInputs(){
+ document.querySelectorAll('[data-set]').forEach(el=>{
+  const ev=(el.type==='text'||el.type==='number')?'change':'input';
+  el.addEventListener(ev,()=>{
+   if((el.type==='text'||el.type==='number')&&el.value.trim()==='')return;
+   let v=el.type==='checkbox'?el.checked:el.value;
+   if(el.type==='number'||el.type==='range')v=Number(v);
+   if(el.dataset.set==='uefi.bootSeconds')v=clamp(v,0,15);
+   setPath(cfg,el.dataset.set,v);
+   saveCfg();syncPanel();
+   log('UEFI設定を保存: '+el.dataset.set);
+  });
+ });
+}
+function bindUefiActions(){
+ document.querySelectorAll('[data-uefi-act]').forEach(b=>b.onclick=async()=>{
+  const act=b.dataset.uefiAct;const st=$('uefi-status')||$('no-media-status');
+  try{
+   if(act==='continue'||act==='boot-now'||act==='save-boot')startOSLoad();
+   else if(act==='boot-manager'){uefiTab='boot';uefiSel=0;renderUefi();}
+   else if(act==='device-manager'){uefiTab='device';uefiSel=0;renderUefi();}
+   else if(act==='boot-maintenance'){uefiTab='maintenance';uefiSel=0;renderUefi();}
+   else if(act==='back'){uefiTab='main';uefiSel=0;renderUefi();}
+   else if(act==='reset'){powerOff(true);setTimeout(()=>powerOn(),400);}
+   else if(act==='store'){if(st)st.textContent='Fetching from paaosstore...';await fetchStoreOS();if(Power.state!=='uefi'&&Power.state!=='no-media')return;if(st)st.textContent='Saved. Booting...';startOSLoad();}
+   else if(act==='file')$('file-os').click();
+   else if(act==='setup'){uefiTab='main';uefiSel=0;renderUefi();}
+   else if(act==='off')powerOff();
+  }catch(e){if(st)st.textContent='Error: '+e.message;log('UEFI操作エラー: '+e.message);}
+ });
+}
+
+/* ---------- boot.gif ---------- */
+async function storageBootGif(){
+ try{
+  if(cfg.storage.mode==='virtual'){
+   const r=await VDisk.read('system/boot/boot.gif');
+   if(r.exists)return r.blob;
+  }else if(hostHandle){
+   const sys=await hostHandle.getDirectoryHandle('system');
+   const boot=await sys.getDirectoryHandle('boot');
+   const fh=await boot.getFileHandle('boot.gif');
+   return await fh.getFile();
+  }
+ }catch(e){}
+ return null;
+}
+async function prepareBootGif(){
+ const img=$('boot-gif'),logo=$('boot-logo');
+ const show=blob=>{/* boot.gifを出すのはOS。エミュレーターは表示せず、OSへ渡すだけ */
+  pendingBootAsset=blob;sendToOS({type:'asset',name:'boot.gif',blob});};
+ img.hidden=true;logo.style.display='none'; /* PaaOS文字→一瞬boot.gifの順序逆転を防ぐ。黒画面のままOSがgifを出す */
+ $('boot-sub').style.display='none';$('boot-bar').style.display='none';
+ let blob=await kvGet('bootGifBlob:'+machine.id).catch(()=>null)||await kvGet('bootGifBlob').catch(()=>null);
+ if(!blob)blob=await storageBootGif();
+ if(!blob)blob=await kvGet('bootGifCache:'+machine.id).catch(()=>null)||await kvGet('bootGifCache').catch(()=>null);
+ if(blob){show(blob);return;}
+ /* 無ければ黒背景+PaaOSのまま、インターネットから取得して次回用に保存 */
+ try{
+  const res=await fetch(cfg.bootGif.url||STORE_RAW+'boot.gif');
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  blob=await res.blob();
+  await kvSet('bootGifCache:'+machine.id,blob);
+  $('bootgif-status').textContent='boot.gifをpaaosstoreから取得・保存済み（'+(blob.size/1024/1024).toFixed(1)+'MB）';
+  if(Power.state==='booting')show(blob);
+ }catch(e){log('boot.gif取得失敗（黒背景+PaaOSで続行）: '+e.message);}
+}
+
+/* ---------- shutdown.png ---------- */
+let shutdownUrl=null;
+async function storageShutdown(){
+ try{
+  if(cfg.storage.mode==='virtual'){
+   const list=await VDisk.list('system/shutdown').catch(()=>[]);
+   const f=(list||[]).find(e=>e.kind==='file'&&/^shutdown\./i.test(e.name));
+   if(f){const r=await VDisk.read('system/shutdown/'+f.name);if(r.exists)return r.blob;}
+   const r=await VDisk.read('system/shutdown.png');if(r.exists)return r.blob;
+  }else if(hostHandle){
+   const sys=await hostHandle.getDirectoryHandle('system');
+   try{const dir=await sys.getDirectoryHandle('shutdown');
+    for await(const e of dir.values()){if(e.kind==='file'&&/^shutdown\./i.test(e.name))return await e.getFile();}
+   }catch(e){}
+   const fh=await sys.getFileHandle('shutdown.png');return await fh.getFile();
+  }
+ }catch(e){}
+ return null;
+}
+async function prepareShutdown(){
+ let blob=await kvGet('shutdownBlob:'+machine.id).catch(()=>null)||await kvGet('shutdownBlob').catch(()=>null);
+ if(!blob)blob=await storageShutdown();
+ if(!blob)blob=await kvGet('shutdownCache:'+machine.id).catch(()=>null)||await kvGet('shutdownCache').catch(()=>null);
+ if(blob){showShutdown(blob,false);return blob;}
+ try{
+  const res=await fetch(STORE_RAW+'shutdown.png');
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  blob=await res.blob();await kvSet('shutdownCache:'+machine.id,blob);
+  $('shutdown-status').textContent='shutdown.pngをpaaosstoreから取得・保存済み';
+  showShutdown(blob,false);return blob;
+ }catch(e){log('shutdown.png取得失敗（黒画面で終了）: '+e.message);return null;}
+}
+function showShutdown(blob,on){
+ /* shutdown.pngを出すのはOS。エミュレーターは表示せず、OSへ渡すだけ */
+ if(blob&&on)sendToOS({type:'asset',name:'shutdown.png',blob});
+ $('shutdown-splash').classList.remove('on');
+}
+async function shutdownSequence(next){
+ if(Power.state==='off')return;
+ if(Power.state==='shutting-down')return Power.shutdownPromise;
+ const run=(async()=>{
+ const wasRunning=Power.state==='running'||Power.state==='booting';
+ clearTimers();Power.state='shutting-down';Power.sleeping=false;setPowerUi();
+ hideUefi();$('boot-splash').classList.remove('on');
+ if(wasRunning){
+  const blob=await prepareShutdown();
+  showShutdown(blob,true);
+  sendToOS({type:'power',action:'shutdown'}); /* shutdown.png表示中にDBキャッシュを消す（実フォルダ時のみOS側で実行） */
+  log('シャットダウン中…');
+  await new Promise(r=>setTimeout(r,blob?2400:700));
+ }
+ $('shutdown-splash').classList.remove('on');
+ unloadOS();Power.state='off';setPowerUi();log('電源OFF');
+ if(next==='reboot'){const id=machine.id;later(()=>{if(machine.id===id&&Power.state==='off')powerOn();},500);}
+ })();
+ Power.shutdownPromise=run;
+ try{await run;}finally{if(Power.shutdownPromise===run)Power.shutdownPromise=null;}
+}
+
+/* ---------- PowerController ---------- */
+async function powerOn(){
+ if(Power.state!=='off')return;
+ if(cfg.settings.batteryHealth==='dead'){
+  log('バッテリー故障（Dead）のため電源が入りません');
+  $('power-hint').innerHTML='バッテリー故障。<b>健康状態</b>を良好に戻してください';
+  return;}
+ if(cfg.settings.battery<=0&&!cfg.settings.charging){
+  log('バッテリー切れのため電源が入りません。充電器を接続してください');
+  $('power-hint').innerHTML='バッテリー切れ。<b>充電器</b>を接続してから長押し';
+  return;}
+ clearTimers();firmwareLog=[];
+ Power.state='firmware';Power.sleeping=false;Power.osBooted=false;Power.firmwareAt=Date.now();
+ $('screen-off').classList.remove('on');hideUefi();$('boot-splash').classList.remove('on');
+ const d=device();
+ fwLog('Paa UEFI Firmware 1.0');fwLog(d.maker+' '+d.name+' / '+d.cpu);
+ fwLog('RAM '+d.ramGB+'GB OK / Storage '+d.storageGB+'GB ('+cfg.storage.mode+')');
+ fwLog(cfg.os.kind==='none'?'Boot device: none':'Boot device: '+cfg.os.name+' '+cfg.os.version);
+ setPowerUi();firmwareSplash();prepareBootGif();prepareShutdown();
+ if(cfg.uefi.autoUpdate===true&&cfg.os.kind==='store')checkAutoUpdate();
+ log(cfg.uefi.fastBoot?'電源ON（Fast Boot）':'電源ON。3秒以内に電源ボタンでUEFI設定');
+ later(()=>{if(Power.state==='firmware')startOSLoad();},cfg.uefi.fastBoot?800:3000);
+}
+function enterUefiFromFirmware(){
+ if(Power.state!=='firmware')return false;
+ if(Date.now()-Power.firmwareAt>(cfg.uefi.fastBoot?800:3000))return false;
+ clearTimers();uefiTab='main';renderUefi();log('UEFI設定に入りました');
+ return true;
+}
+async function ensureHostPermission(interactive){
+ if(cfg.storage.mode!=='host')return true;
+ if(!hostHandle)hostHandle=await kvGet(hostKey()).catch(()=>null);
+ if(!hostHandle)return false;
+ try{
+  let p=await hostHandle.queryPermission({mode:'readwrite'});
+  if(p!=='granted'&&interactive)p=await hostHandle.requestPermission({mode:'readwrite'});
+  return p==='granted';
+ }catch(e){return false;}
+}
+async function startOSLoad(){
+ const entryState=Power.state,entryMachine=machine.id;
+ clearTimers();
+ if(cfg.settings.battery<=0&&!cfg.settings.charging){
+  log('バッテリー切れのため起動できません。充電してください');powerOff(true);return;}
+ const blob=await kvGet(osKey()).catch(()=>null);
+ if(machine.id!==entryMachine||Power.state!==entryState)return;
+ if(!blob||cfg.os.kind==='none'){noMediaScreen();return;}
+ if(cfg.storage.mode==='host'&&!(await ensureHostPermission(false))){
+  if(machine.id!==entryMachine||Power.state!==entryState)return;
+  Power.state='uefi';uefiTab='device';await renderUefi();
+  const body=document.querySelector('.uefi-body');
+  if(body)body.insertAdjacentHTML('afterbegin','<p class="status" style="color:#ffd28a">実フォルダの許可が必要です。「実フォルダを選ぶ」か、許可後に「保存して起動」してください。</p>'
+   +'<button class="btn primary" id="host-allow">実フォルダを許可して起動</button>');
+  const b=$('host-allow');if(b)b.onclick=async()=>{if(await ensureHostPermission(true))startOSLoad();else await pickHostFolder();};
+  setPowerUi();return;
+ }
+ Power.state='booting';Power.osBooted=false;Power.osReady=false;Power.splashDone=false;Power.bootStartedAt=Date.now();
+ hideUefi();setPowerUi();
+ const splash=$('boot-splash');splash.classList.add('on');
+ prepareBootGif();
+ const frame=$('os-frame');
+ if(osBlobUrl)URL.revokeObjectURL(osBlobUrl);
+ osBlobUrl=URL.createObjectURL(blob);
+ frame.src=osBlobUrl;
+ /* エミュレーターは5秒待たない。OSを起こして、OSがboot.gifを出す */
+ Power.splashDone=true;
+ later(()=>{maybeRevealOS(true);},cfg.storage.mode==='host'?30000:8000);
+ log('OS読み込み開始: '+cfg.os.name+' '+cfg.os.version);
+}
+function maybeRevealOS(force){
+ if(Power.state!=='booting')return;
+ if(!Power.splashDone)return;
+ if(cfg.storage.mode==='host'?!Power.osBooted&&!force:(!Power.osBooted&&!Power.osReady&&!force))return;
+ $('boot-splash').classList.remove('on');
+ Power.state='running';setPowerUi();
+ log('OS起動完了');
+}
+function unloadOS(){
+ const f=$('os-frame');f.removeAttribute('src');f.src='about:blank';
+ if(osBlobUrl){URL.revokeObjectURL(osBlobUrl);osBlobUrl=null;}
+ Power.osBooted=false;Power.sleeping=false;
+}
+function powerOff(force){
+ if(force||Power.state==='uefi'||Power.state==='firmware'||Power.state==='no-media'){
+  clearTimers();unloadOS();hideUefi();$('boot-splash').classList.remove('on');
+  $('shutdown-splash').classList.remove('on');
+  Power.state='off';Power.sleeping=false;setPowerUi();log('電源OFF');return;
+ }
+ shutdownSequence('off');
+}
+function reboot(){
+ log('再起動');
+ if(Power.state==='running'||Power.state==='booting')shutdownSequence('reboot');
+ else{powerOff(true);const id=machine.id;later(()=>{if(machine.id===id&&Power.state==='off')powerOn();},500);}
+}
+
+/* ---------- InputController: 物理ボタン ---------- */
+function osButton(button,phase){sendToOS({type:'button',button,phase});}
+function adjustVolume(delta){
+ cfg.settings.volume=clamp(cfg.settings.volume+delta,0,1);
+ if(cfg.settings.volume>0)cfg.settings.muted=false;
+ saveCfg();sendSettings('volume');
+}
+function bindHold(el,{onPress,onLong,onRepeat}={}){
+ let downAt=0,longTimer=null,repeatTimer=null,longFired=false;
+ el.addEventListener('pointerdown',e=>{
+  e.preventDefault();try{el.setPointerCapture&&e.pointerId!==undefined&&el.setPointerCapture(e.pointerId);}catch(_){}
+  el.classList.add('held');downAt=Date.now();longFired=false;
+  if(onLong)longTimer=setTimeout(()=>{longFired=true;onLong();},650);
+  if(onRepeat)repeatTimer=setInterval(()=>{if(Date.now()-downAt>450)onRepeat();},140);
+ });
+ const up=e=>{
+  if(!downAt)return;el.classList.remove('held');
+  clearTimeout(longTimer);clearInterval(repeatTimer);
+  const held=Date.now()-downAt;downAt=0;
+  if(!longFired&&held<650&&onPress)onPress();
+ };
+ el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+}
+function powerPress(){
+ if(Power.state==='uefi'){
+  const btns=[...document.querySelectorAll('.uefi-menu button:not(:disabled)')];
+  if(btns[uefiSel])btns[uefiSel].click();return;}
+ if(Power.state==='off'){ /* 単押しでは入らない */
+  $('power-hint').innerHTML='電源ボタン<b>長押し</b>で起動';
+  $('device').animate([{transform:$('device').style.transform+' translateX(0)'},
+   {transform:$('device').style.transform+' translateX(3px)'},
+   {transform:$('device').style.transform+' translateX(0)'}],{duration:180});
+  return;
+ }
+ if(Power.state==='firmware'){enterUefiFromFirmware();return;}
+ if(Power.state==='running')osButton('power','press');
+ /* booting中の単押しは無反応（OS起動前にスリープへ入って詰まるのを防ぐ）。長押しは強制OFF */
+}
+function powerLong(){
+ if(Power.state==='off'){powerOn();return;}
+ if(Power.state==='running')osButton('power','longpress');
+ else powerOff(); /* UEFI/ブート中は強制OFF */
+}
+bindHold($('side-power'),{onPress:powerPress,onLong:powerLong});
+bindHold($('btn-power-long'),{onPress:powerPress,onLong:powerLong});
+function volumeButton(dir){
+ if(Power.state==='running')osButton(dir>0?'volume-up':'volume-down','press');
+ else if(Power.state==='uefi'){
+  const btns=[...document.querySelectorAll('.uefi-menu button:not(:disabled)')];
+  uefiSel=Math.max(0,Math.min(btns.length-1,uefiSel+(dir>0?-1:1)));uefiApplySel();}
+ else if(Power.state==='firmware'||Power.state==='no-media')adjustVolume(dir*0.0625);
+ /* 電源OFF時は実機同様なにも起きない */
+}
+bindHold($('side-vol-up'),{onPress:()=>volumeButton(1),onRepeat:()=>volumeButton(1)});
+bindHold($('side-vol-down'),{onPress:()=>volumeButton(-1),onRepeat:()=>volumeButton(-1)});
+bindHold($('side-action'),{onPress:()=>{if(Power.state==='running')osButton('action','press');}});
+$('btn-vol-up').onclick=()=>volumeButton(1);
+$('btn-vol-down').onclick=()=>volumeButton(-1);
+$('btn-back').onclick=()=>{if(Power.state==='running')osButton('back','press');};
+$('btn-home').onclick=()=>{if(Power.state==='running')osButton('home','press');};
+$('btn-recents').onclick=()=>{if(Power.state==='running')osButton('recents','press');};
+$('btn-rotate').onclick=()=>{
+ const t=device().type;
+ if(t==='tv'||t==='desktop'){log('TV／デスクトップは実機同様、画面回転できません');return;}
+ cfg.settings.rotation=((cfg.settings.rotation||0)+90)%360;
+ cfg.settings.orientation=(cfg.settings.rotation===90||cfg.settings.rotation===270)?'landscape':'portrait';
+ saveCfg();renderDevice();sendDevice();sendSettings();
+ log('画面回転: '+cfg.settings.rotation+'°（'+cfg.settings.orientation+'）');
+};
+bindHold($('rail-power'),{onPress:powerPress,onLong:powerLong});
+$('rail-vol-up').onclick=()=>volumeButton(1);
+$('rail-vol-down').onclick=()=>volumeButton(-1);
+$('rail-rotate').onclick=()=>$('btn-rotate').click();
+$('rail-back').onclick=()=>$('btn-back').click();
+$('rail-home').onclick=()=>$('btn-home').click();
+$('rail-recents').onclick=()=>$('btn-recents').click();
+$('rail-fullscreen').onclick=()=>$('btn-fullscreen').click();
+$('btn-fullscreen').onclick=()=>{const w=$('stage-wrap');if(document.fullscreenElement)document.exitFullscreen();else w.requestFullscreen&&w.requestFullscreen();};
+/* キーボード: Ctrl+P=電源（押し続けで長押し） Ctrl+=/+=音量+ Ctrl+-=音量- */
+let ctrlPowerDownAt=0,ctrlPowerTimer=null,ctrlPowerLong=false;
+window.addEventListener('keydown',e=>{
+ if(e.ctrlKey&&!e.metaKey&&!e.altKey){
+  const k=e.key.toLowerCase();
+  if(k==='p'){
+   e.preventDefault();
+   if(e.repeat||ctrlPowerDownAt)return;
+   ctrlPowerDownAt=Date.now();ctrlPowerLong=false;
+   $('side-power').classList.add('held');
+   ctrlPowerTimer=setTimeout(()=>{ctrlPowerLong=true;powerLong();},650);
+   return;
+  }
+  if(e.key==='='||e.key==='+'){e.preventDefault();volumeButton(1);return;}
+  if(e.key==='-'||e.key==='_'){e.preventDefault();volumeButton(-1);return;}
+ }
+ const tg=e.target;
+ if(tg&&(tg.tagName==='INPUT'||tg.tagName==='SELECT'||tg.tagName==='TEXTAREA'||tg.isContentEditable))return;
+ if(Power.state==='firmware'&&(e.key==='Delete'||e.key==='F2')){e.preventDefault();enterUefiFromFirmware();}
+ else if(Power.state==='firmware'&&e.key==='F12'){e.preventDefault();clearTimers();uefiTab='boot';uefiSel=0;renderUefi();}
+ else if(Power.state==='uefi'){
+  const btns=[...document.querySelectorAll('.uefi-menu button:not(:disabled)')];
+  if(e.key==='ArrowDown'){e.preventDefault();uefiSel=Math.min(btns.length-1,uefiSel+1);uefiApplySel();}
+  else if(e.key==='ArrowUp'){e.preventDefault();uefiSel=Math.max(0,uefiSel-1);uefiApplySel();}
+  else if(e.key==='Enter'){e.preventDefault();if(btns[uefiSel])btns[uefiSel].click();}
+  else if(e.key==='F10'){e.preventDefault();startOSLoad();}
+  else if(e.key==='Escape'){e.preventDefault();
+   if(uefiTab!=='main'){uefiTab='main';uefiSel=0;renderUefi();}else startOSLoad();}
+ }
+});
+
+/* ============================================================
+   責務の境界（実機のファームウェアとOSの関係に沿う）
+   Firmware/UEFI（エミュレーター側）が所有:
+     電源状態・ブート選択/順序・Fast Boot・機種/画面/カメラ等の
+     ハードウェア構成・バッテリー/充電器・ストレージコントローラ・
+     物理ボタン・boot.gif/shutdown.png・NVRAM相当の構成保存
+   OS（ゲスト）が所有:
+     UI・アプリ・ロック/パスコード・ゲスト内設定・ファイルの中身
+   連携はこの Bus（postMessage, ns:'paa-emu', v:1）だけ:
+     Firmware→OS: hello / boot / device / settings / button / power / rpc-result
+     OS→Firmware: ready-request / ready / booted / boot-error / state /
+                  rpc（仮想FS）/ request（下の許可リストのみ）
+   OSはUEFIを開けないし、ハードウェア構成やバッテリーも変えられない。
+   輝度・音量だけは実機同様OSから変更できる。
+   ============================================================ */
+const OS_SETTABLE=['brightness','volume','muted'];
+function applyOsSettings(incoming){
+ if(!incoming||typeof incoming!=='object')return;
+ for(const k of OS_SETTABLE){
+  if(k in incoming)cfg.settings[k]=incoming[k];
+ }
+ saveCfg();applyBrightnessLayer();syncPanel();
+}
+window.addEventListener('keyup',e=>{
+ if(e.key.toLowerCase()==='p'&&ctrlPowerDownAt){
+  clearTimeout(ctrlPowerTimer);
+  $('side-power').classList.remove('held');
+  const held=Date.now()-ctrlPowerDownAt;ctrlPowerDownAt=0;
+  if(!ctrlPowerLong&&held<650)powerPress();
+ }
+});
+/* ---------- Bus: OSからのpostMessage ---------- */
+async function preloadHostData(){
+ /* boot中の仕事: 実フォルダのデータをエミュレーターが読み、OSへ飛ばす */
+ const out={files:{}};
+ if(cfg.storage.mode!=='host'||!hostHandle)return out;
+ try{
+  const sys=await hostHandle.getDirectoryHandle('system');
+  const read=async(dir,name)=>{try{const fh=await dir.getFileHandle(name);return await fh.getFile();}catch(e){return null;}};
+  const cfgFile=await read(sys,'config.json');
+  if(cfgFile)out.config=await cfgFile.text();
+  for await(const e of sys.values()){
+   if(e.kind==='file'&&/^(wallpaper|boot|shutdown)\./i.test(e.name)){
+    out.files['system/'+e.name]=await e.getFile();
+   }
+  }
+  try{const boot=await sys.getDirectoryHandle('boot');
+   const f=await read(boot,'boot.gif');if(f)out.files['system/boot/boot.gif']=f;}catch(e){}
+  try{const sd=await sys.getDirectoryHandle('shutdown');
+   for await(const e of sd.values())if(e.kind==='file')out.files['system/shutdown/'+e.name]=await e.getFile();}catch(e){}
+  log('実フォルダをboot中に読み込み、OSへ送信: '+Object.keys(out.files).join(', ')+(out.config?' + config.json':''));
+ }catch(e){log('実フォルダ読み込み失敗: '+e.message);}
+ return out;
+}
+let sendHelloPromise=null;
+function sendHello(boot){
+ /* ready-requestが連打されてもhello送信は1回に集約する（preload読み込みと
+    ログの重複防止）。実行中の呼び出しは同じPromiseに相乗りする。 */
+ if(sendHelloPromise)return sendHelloPromise;
+ sendHelloPromise=(async()=>{
+  try{
+   /* ゲストへホストのフォルダハンドルは渡さない。実フォルダでも仮想でも、
+      OSはRPC経由のストレージとして認識し、読み書きはエミュレーターが仲介する */
+   const storage={mode:cfg.storage.mode,
+    rootName:cfg.storage.mode==='host'?((hostHandle&&hostHandle.name)||cfg.storage.hostName||cfg.storage.profile):cfg.storage.profile};
+   const localStorageData=await kvGet('localStorage:'+machine.id).catch(()=>null);
+   const preload=boot?await preloadHostData():{files:{}};
+   sendToOS({type:'hello',boot:!!boot,device:devicePayload(),localStorage:localStorageData||{},
+    os:{name:cfg.os.name,version:cfg.os.version,provider:cfg.os.provider,build:cfg.os.build,source:cfg.os.kind},
+    settings:Object.assign({},cfg.settings),storage,preload});
+  }finally{sendHelloPromise=null}
+ })();
+ return sendHelloPromise;
+}
+window.addEventListener('message',async e=>{
+ const frame=$('os-frame');
+ if(e.source!==frame.contentWindow)return;
+ const msg=e.data;if(!msg||msg.ns!=='paa-emu'||msg.v!==1)return;
+ const osAlive=Power.state==='booting'||Power.state==='running'||Power.state==='shutting-down';
+ if(msg.type==='ready-request'){if(Power.state==='booting'||Power.state==='running')sendHello(true);}
+ else if(msg.type==='ready'){if(!osAlive)return;Power.osReady=true;if(pendingBootAsset)sendToOS({type:'asset',name:'boot.gif',blob:pendingBootAsset});maybeRevealOS();log('OS接続: '+(msg.info?msg.info.osName+' '+msg.info.version:''));}
+ else if(msg.type==='booted'){if(!osAlive)return;Power.osBooted=true;maybeRevealOS();}
+ else if(msg.type==='boot-error'){if(osAlive){log('OS起動エラー: '+msg.message);Power.splashDone=true;maybeRevealOS(true);}}
+ else if(msg.type==='rpc'){if(osAlive)handleRpc(msg);}
+ else if(msg.type==='state'){if(!osAlive)return;
+  Power.sleeping=!!msg.sleeping;
+  if(msg.settings)applyOsSettings(msg.settings);
+  setPowerUi();
+ }
+ else if(msg.type==='request'){
+  if(!osAlive)return;
+  if(msg.action==='set-settings')applyOsSettings(msg.settings);
+  else if(msg.action==='localstorage'){kvSet('localStorage:'+machine.id,msg.data||{}).catch(()=>{});}
+  else if(msg.action==='screen'){Power.sleeping=!msg.on;setPowerUi();}
+  else if(msg.action==='reboot')reboot();
+  else if(msg.action==='power-off')powerOff();
+  else if(msg.action==='fullscreen'){const w=$('stage-wrap');
+   if(document.fullscreenElement)document.exitFullscreen();else w.requestFullscreen&&w.requestFullscreen();}
+  else if(msg.action==='open-uefi'){log('OSからのUEFI直接起動は不可。再起動直後の3秒間に電源ボタンで入ってください');}
+  else if(msg.action==='install-os'&&msg.blob){
+   /* アプデ手順: OSからpostMessage → 読み込むHTMLを更新して保存（次回からも維持）
+      → エミュレーターがシャットダウン命令 → 新しいバージョンで起動 */
+   try{
+    log('OS更新を受け取りました。読み込むHTMLを更新します');
+    await installOS(msg.blob,Object.assign({kind:'update'},msg.meta||{}),{noReboot:true});
+    log('新しいOSを保存しました。シャットダウン命令を送ります');
+    await shutdownSequence('reboot');
+   }catch(err){log('OS更新失敗: '+err.message);}
+  }
+  else log('OSからの未許可リクエストを拒否: '+msg.action);
+ }
+});
+
+/* ---------- 仮想マシン管理（UTM風） ---------- */
+function renderVmList(){
+ const box=$('vm-list');if(!box)return;
+ box.innerHTML=store.machines.map(m=>{
+  const d=m.cfg.deviceId==='custom'?m.cfg.custom:(PRESETS.find(p=>p.id===m.cfg.deviceId)||PRESETS[1]);
+  const active=m.id===machine.id;
+  return '<button class="btn" data-vm="'+m.id+'" style="width:100%;text-align:left;margin:4px 0;'
+   +(active?'border-color:var(--accent);background:rgba(77,163,255,.16)':'')+'">'
+   +(active?(Power.state==='off'?'○ ':'● '):'○ ')+esc(m.name||'マシン')
+   +'<br><span style="font-size:11px;color:var(--muted);font-weight:500">'
+   +esc(d.name)+' · '+(m.cfg.os.kind==='none'?'OSなし':esc(m.cfg.os.name+' '+m.cfg.os.version))
+   +' · '+(m.cfg.storage.mode==='host'?'実フォルダ':'仮想ディスク')+'</span></button>';
+ }).join('');
+ box.querySelectorAll('[data-vm]').forEach(b=>b.onclick=()=>switchMachine(b.dataset.vm));
+ if(document.activeElement!==$('vm-name'))$('vm-name').value=machine.name;
+}
+async function switchMachine(id){
+ if(id===machine.id)return;
+ if(Power.state!=='off'&&!confirm('電源を切ってマシンを切り替えますか？'))return;
+ powerOff();if(Power.shutdownPromise)await Power.shutdownPromise;
+ store.activeId=id;machine=store.machines.find(m=>m.id===id);cfg=machine.cfg;
+ hostHandle=await kvGet(hostKey()).catch(()=>null);
+ saveCfg();syncPanel();renderDevice();refreshOsStatus();setPowerUi();
+ log('マシン切替: '+machine.name);
+}
+async function newMachine(clone){
+ if(Power.state!=='off'&&!confirm('電源を切って新しいマシンを作りますか？'))return;
+ powerOff();if(Power.shutdownPromise)await Power.shutdownPromise;
+ const id='vm-'+Date.now().toString(36);
+ const c=clone?structuredClone(cfg):defaultConfig();
+ if(clone){c.storage.profile=id;}
+ const m={id,name:clone?machine.name+' のコピー':'新規マシン',cfg:c};
+ store.machines.push(m);
+ if(clone){
+  const os=await kvGet(osKey()).catch(()=>null);if(os)await kvSet('osBlob:'+id,os);
+  const ls=await kvGet('localStorage:'+machine.id).catch(()=>null);if(ls)await kvSet('localStorage:'+id,ls);
+  const files=await VDisk.all();
+  const db=await idb();
+  await new Promise((res,rej)=>{const t=db.transaction('files','readwrite');const st=t.objectStore('files');
+   files.forEach(r=>st.put(r,'vm:'+id+'\n'+r.path));t.oncomplete=res;t.onerror=()=>rej(t.error);});
+  const hh=await kvGet(hostKey()).catch(()=>null);if(hh)await kvSet('hostHandle:'+id,hh);
+ }
+ store.activeId=id;machine=m;cfg=m.cfg;hostHandle=null;
+ saveCfg();syncPanel();renderDevice();refreshOsStatus();setPowerUi();
+ log('マシン作成: '+m.name);
+}
+async function deleteMachine(){
+ if(store.machines.length<=1){alert('最後の1台は削除できません');return;}
+ if(!confirm('マシン「'+machine.name+'」を削除しますか？OSと仮想ディスクも消えます。'))return;
+ powerOff();if(Power.shutdownPromise)await Power.shutdownPromise;
+ const id=machine.id;
+ await kvDel('osBlob:'+id);await kvDel('hostHandle:'+id);await kvDel('localStorage:'+id);await VDisk.wipe();
+ store.machines=store.machines.filter(m=>m.id!==id);
+ store.activeId=store.machines[0].id;machine=store.machines[0];cfg=machine.cfg;
+ hostHandle=await kvGet(hostKey()).catch(()=>null);
+ saveCfg();syncPanel();renderDevice();refreshOsStatus();setPowerUi();
+ log('マシン削除: '+id);
+}
+
+/* ---------- 左パネル（全設定：即保存・即反映） ---------- */
+function syncPanel(){renderVmList();
+ $('device-select').value=cfg.deviceId;$('zoom').value=cfg.zoom;
+$('storage-mode').value=cfg.storage.mode;
+ $('storage-profile').value=cfg.storage.profile;
+ $('boot-seconds').value=cfg.uefi.bootSeconds;$('auto-update').checked=cfg.uefi.autoUpdate===true;
+ $('host-status').textContent=hostHandle?('選択済み: '+(hostHandle.name||cfg.storage.hostName)):(cfg.storage.hostName?'保存済み: '+cfg.storage.hostName+'（許可が必要な場合あり）':'実フォルダ未選択');
+ $('host-box').style.display=cfg.storage.mode==='host'?'block':'none';
+ if(window.renderVdiskList)renderVdiskList();
+ const c=cfg.custom;
+ const editingCustom=$('custom-box').contains(document.activeElement);
+ if(!editingCustom){$('c-name').value=c.name;$('c-maker').value=c.maker;$('c-model').value=c.model||'';$('c-type').value=c.type;
+ $('c-width').value=c.width;$('c-height').value=c.height;$('c-dpr').value=c.dpr;
+ $('c-refresh').value=c.refreshRate;$('c-radius').value=c.radius;$('c-bezel').value=c.bezel;
+ $('c-camera').value=c.camera;$('c-safe-top').value=c.safe.top;$('c-safe-bottom').value=c.safe.bottom;
+ $('c-dpi').value=c.dpi||420;$('c-fold-state').value=c.foldState||'open';
+ $('c-camera-pos').value=c.cameraPos||'center';$('c-camera-size').value=c.cameraSize||20;$('c-camera-offset').value=c.cameraOffset==null?12:c.cameraOffset;$('c-camera-x').value=c.cameraX||0;
+ $('c-cpu').value=c.cpu;$('c-cores').value=c.cores;$('c-clock').value=c.clock;
+ $('c-gpu').value=c.gpu;$('c-ram').value=c.ramGB;$('c-storage').value=c.storageGB;
+ $('c-battery').value=c.batteryMah;$('c-network').value=c.network;}
+ syncBatteryUi();syncFoldUi();
+ applyBrightnessLayer();
+}
+async function pickHostFolder(){
+ if(Power.state==='running'&&!hardwareChangeGuard('実フォルダの変更'))return;
+ if(!window.showDirectoryPicker){alert('このブラウザはFileSystem Access APIに未対応です。仮想APIを使ってください。');return;}
+ hostHandle=await window.showDirectoryPicker({mode:'readwrite'});
+ const p=await hostHandle.requestPermission({mode:'readwrite'});
+ if(p!=='granted')throw new Error('フォルダ許可が拒否されました');
+ cfg.storage.mode='host';cfg.storage.hostName=hostHandle.name;
+ await kvSet(hostKey(),hostHandle);saveCfg();syncPanel();
+ log('実フォルダを設定: '+hostHandle.name+'（次回起動から反映）');
+ if(Power.state==='uefi')renderUefi();
+}
+function hardwareChangeGuard(what){
+ if(Power.state==='off')return true;
+ if(confirm(what+'は実機では起動中に変更できません。電源を切ってから反映しますか？')){powerOff(true);return true;}
+ return false;
+}
+const TYPE_DEFAULTS={
+ phone:{width:412,height:915,dpr:2.5,dpi:420,refreshRate:90,radius:44,bezel:11,camera:'punch'},
+ fold:{width:768,height:882,dpr:2.5,dpi:420,refreshRate:120,radius:28,bezel:10,camera:'punch'},
+ tablet:{width:820,height:1180,dpr:2,dpi:264,refreshRate:120,radius:30,bezel:12,camera:'none'},
+ watch:{width:198,height:242,dpr:2,dpi:320,refreshRate:60,radius:58,bezel:9,camera:'none'},
+ tv:{width:1280,height:720,dpr:1,dpi:160,refreshRate:60,radius:8,bezel:18,camera:'none'},
+ desktop:{width:1280,height:800,dpr:1,dpi:160,refreshRate:60,radius:10,bezel:14,camera:'none'}
+};
+function applyTypeDefaults(){
+ const t=$('c-type').value;const d=TYPE_DEFAULTS[t];if(!d)return;
+ let w=d.width,h=d.height;
+ /* 折りたたみの横幅は開いた時の内側画面。閉じた時の幅はヒンジ角から決まる */
+ $('c-width').value=w;$('c-height').value=h;$('c-dpr').value=d.dpr;$('c-dpi').value=d.dpi;
+ $('c-refresh').value=d.refreshRate;$('c-radius').value=d.radius;$('c-bezel').value=d.bezel;
+ $('c-camera').value=d.camera;$('c-safe-top').value=0;$('c-safe-bottom').value=0;
+}
+function syncBatteryUi(){
+ const lvl=Math.round(clamp(cfg.settings.battery,0,100));
+ if(document.activeElement!==$('battery-level'))$('battery-level').value=lvl;
+ if(document.activeElement!==$('battery-num'))$('battery-num').value=lvl;
+ $('battery-val').textContent=lvl+'%'+(cfg.settings.charging?'（充電中）':'');
+ $('charger').value=cfg.settings.charger||(cfg.settings.charging?'ac':'none');
+ $('battery-health').value=cfg.settings.batteryHealth||'good';
+}
+function setBattery(level){
+ cfg.settings.battery=Math.round(clamp(level,0,100));
+ saveCfg();syncBatteryUi();sendSettings();sendDevice();
+ if(cfg.settings.battery<=0&&!cfg.settings.charging&&Power.state!=='off'){
+  log('バッテリー切れで電源OFF');powerOff(true);}
+}
+function setCharger(kind){
+ cfg.settings.charger=kind;
+ cfg.settings.charging=kind!=='none'&&!['dead','failure'].includes(cfg.settings.batteryHealth);
+ saveCfg();syncBatteryUi();sendSettings();sendDevice();
+ log(kind==='none'?'充電器を外しました':'充電器接続: '+kind);
+ if(!cfg.settings.charging&&cfg.settings.battery<=0&&Power.state!=='off'){
+  log('バッテリー切れで電源OFF');powerOff(true);}
+}
+function syncFoldUi(){
+ const isFold=device().type==='fold';
+ $('fold-box').style.display=isFold?'block':'none';
+ if(!isFold)return;
+ const angle=Math.round(clamp(cfg.settings.hingeAngle==null?180:cfg.settings.hingeAngle,0,180));
+ if(document.activeElement!==$('hinge-angle'))$('hinge-angle').value=angle;
+ const posture=foldPosture(angle);
+ $('hinge-val').textContent=angle+'°（'+(posture==='closed'?'閉':posture==='half'?'半開き':'開')+'）';
+ document.querySelectorAll('[data-posture]').forEach(b=>{
+  b.classList.toggle('primary',b.dataset.posture===posture);});
+}
+function setHinge(angle){
+ /* 折りたたみは実機同様、再起動なしで開閉できる。OSはそのまま追従する。 */
+ cfg.settings.hingeAngle=Math.round(clamp(angle,0,180));
+ saveCfg();syncFoldUi();renderDevice();sendDevice();
+ log('ヒンジ角 '+cfg.settings.hingeAngle+'°（'+foldPosture(cfg.settings.hingeAngle)+'）');
+}
+function bindPanel(){
+ $('btn-vm-new').onclick=()=>newMachine(false);
+ $('btn-vm-preset').onclick=async()=>{
+  const box=$('vm-preset-list');
+  box.innerHTML='<p class="hint">GitHubのモデル一覧を取得中…</p>';
+  try{
+   const r=await fetch(STORE_RAW+'presets/PRESETS.json',{cache:'no-cache'});
+   if(!r.ok)throw new Error('HTTP '+r.status);
+   const list=await r.json();
+   box.innerHTML='';
+   list.forEach(x=>{
+    const b=document.createElement('button');b.className='btn';
+    b.style.cssText='width:100%;text-align:left;margin:4px 0';
+    b.textContent=x.model+' — '+x.name+'（'+x.width+'×'+x.height+' / RAM '+x.ramGB+'GB / '+x.storageGB+'GB）';
+    b.onclick=async()=>{
+     if(Power.state!=='off'&&!confirm('電源を切ってマシンを追加しますか？'))return;
+     powerOff();if(Power.shutdownPromise)await Power.shutdownPromise;
+     const id='vm-'+Date.now().toString(36);
+     const c=defaultConfig();
+     c.custom=Object.assign(structuredClone(DEFAULT_CUSTOM),x,{id:'custom'});
+     c.deviceId='custom';c.storage.profile=id;
+     const m={id,name:x.name+'（'+x.model+'）',cfg:c};
+     store.machines.push(m);
+     store.activeId=id;machine=m;cfg=c;hostHandle=null;
+     saveCfg();syncPanel();renderDevice();refreshOsStatus();setPowerUi();
+     box.innerHTML='';
+     log('モデルからマシン追加: '+x.model+' '+x.name);
+    };
+    box.appendChild(b);
+   });
+   if(!list.length)box.innerHTML='<p class="hint">登録モデルがありません</p>';
+  }catch(e){box.innerHTML='<p class="hint">取得失敗: '+esc(e.message)+'</p>';}
+ };
+ $('btn-vm-clone').onclick=()=>newMachine(true);
+ $('btn-vm-delete').onclick=()=>deleteMachine();
+ $('vm-name').oninput=e=>{machine.name=e.target.value;saveCfg();renderVmList();};
+ const sel=$('device-select');
+ sel.innerHTML=PRESETS.map(p=>'<option value="'+p.id+'">'+esc(p.maker+' '+p.name+'（'+p.width+'×'+p.height+'）')+'</option>').join('')
+  +'<option value="custom">カスタム構成</option>';
+ sel.onchange=()=>{if(!hardwareChangeGuard('機種変更')){sel.value=cfg.deviceId;return;}cfg.deviceId=sel.value;saveCfg();renderDevice();sendDevice();log('機種変更: '+device().name);};
+ $('zoom').onchange=e=>{cfg.zoom=e.target.value;saveCfg();renderDevice();};
+ $('brightness').oninput=e=>{cfg.settings.brightness=Number(e.target.value)/100;saveCfg();sendSettings('brightness');};
+ $('volume').oninput=e=>{cfg.settings.volume=Number(e.target.value)/100;cfg.settings.muted=cfg.settings.volume===0;saveCfg();sendSettings('volume');};
+ $('storage-mode').onchange=e=>{if(!hardwareChangeGuard('ストレージ方式の変更')){e.target.value=cfg.storage.mode;return;}cfg.storage.mode=e.target.value;saveCfg();syncPanel();log('ストレージ方式: '+cfg.storage.mode+'（次回起動から反映）');};
+ $('storage-profile').onchange=e=>{if(!hardwareChangeGuard('仮想ディスクの切替')){e.target.value=cfg.storage.profile;return;}cfg.storage.profile=e.target.value.trim()||'default';saveCfg();log('仮想ディスク名: '+cfg.storage.profile+'（実体はマシンごとに分離）');};
+ $('auto-update').onchange=e=>{cfg.uefi.autoUpdate=e.target.checked;saveCfg();log('自動アップデート: '+(e.target.checked?'ON':'OFF'));};
+ $('boot-seconds').oninput=e=>{if(e.target.value==='')return;cfg.uefi.bootSeconds=clamp(e.target.value,0,15);saveCfg();};
+ $('btn-host-pick').onclick=()=>pickHostFolder().catch(e=>{if(e.name!=='AbortError')log('実フォルダ選択エラー: '+e.message);});
+ $('btn-custom').onclick=()=>{$('custom-box').open=true;$('custom-box').scrollIntoView({behavior:'smooth'});};
+ $('c-ratio').onchange=e=>{
+  if(!e.target.value)return;const[a,b]=e.target.value.split(':').map(Number);
+  const w=Number($('c-width').value)||390;$('c-height').value=Math.round(w*b/a);
+ };
+ $('c-type').onchange=applyTypeDefaults;
+ $('c-fold-state').onchange=()=>{if($('c-type').value==='fold')applyTypeDefaults();};
+ $('battery-level').oninput=e=>setBattery(Number(e.target.value));
+ $('battery-num').onchange=e=>setBattery(Number(e.target.value));
+ $('charger').onchange=e=>setCharger(e.target.value);
+ $('battery-health').onchange=e=>{cfg.settings.batteryHealth=e.target.value;
+  cfg.settings.charging=(cfg.settings.charger||'none')!=='none'&&!['dead','failure'].includes(cfg.settings.batteryHealth);
+  saveCfg();syncBatteryUi();sendSettings();sendDevice();
+  log('バッテリー健康状態: '+cfg.settings.batteryHealth);};
+ $('hinge-angle').oninput=e=>setHinge(Number(e.target.value));
+ document.querySelectorAll('[data-posture]').forEach(b=>b.onclick=()=>{
+  setHinge(b.dataset.posture==='closed'?0:b.dataset.posture==='half'?90:180);});
+ $('btn-apply-custom').onclick=()=>{
+  if(!hardwareChangeGuard('カスタム構成の変更'))return;
+  cfg.custom={id:'custom',name:$('c-name').value||'カスタム機種',maker:$('c-maker').value||'Paa',model:$('c-model').value.trim()||'PAA-CUSTOM',type:$('c-type').value,
+   width:clamp($('c-width').value,160,3840),height:clamp($('c-height').value,160,3840),
+   dpr:clamp($('c-dpr').value,1,4),refreshRate:clamp($('c-refresh').value,30,240),
+   radius:clamp($('c-radius').value,0,90),bezel:clamp($('c-bezel').value,0,40),camera:$('c-camera').value,
+   dpi:clamp($('c-dpi').value,120,640),foldState:$('c-fold-state').value,
+   cameraPos:$('c-camera-pos').value,cameraSize:clamp($('c-camera-size').value,8,60),
+   cameraOffset:clamp($('c-camera-offset').value,0,60),cameraX:clamp($('c-camera-x').value,-160,160),
+   safe:{top:clamp($('c-safe-top').value,0,80),right:0,bottom:clamp($('c-safe-bottom').value,0,80),left:0},
+   cpu:$('c-cpu').value||'Paa Silicon',cores:clamp($('c-cores').value,1,64),clock:clamp($('c-clock').value,.5,6),
+   gpu:$('c-gpu').value||'Paa GPU',ramGB:clamp($('c-ram').value,1,128),storageGB:clamp($('c-storage').value,1,4096),
+   batteryMah:clamp($('c-battery').value,100,30000),network:$('c-network').value};
+  cfg.deviceId='custom';saveCfg();syncPanel();renderDevice();sendDevice();
+  log('カスタム構成を保存・反映: '+cfg.custom.width+'×'+cfg.custom.height+' / RAM '+cfg.custom.ramGB+'GB / '+cfg.custom.storageGB+'GB');
+ };
+ $('btn-preset-search').onclick=async()=>{
+  const q=$('preset-model').value.trim().toLowerCase();
+  const box=$('preset-results');box.innerHTML='<p class="hint">paaosstoreを検索中…</p>';
+  try{
+   const r=await fetch(STORE_RAW+'presets/PRESETS.json',{cache:'no-cache'});
+   if(!r.ok)throw new Error('HTTP '+r.status);
+   const list=await r.json();
+   const hits=list.filter(x=>!q||String(x.model).toLowerCase().includes(q)||String(x.name).toLowerCase().includes(q));
+   if(!hits.length){box.innerHTML='<p class="hint">該当するプリセットがありません</p>';return;}
+   box.innerHTML='';
+   hits.forEach(x=>{
+    const b=document.createElement('button');b.className='btn';b.style.cssText='width:100%;margin-top:6px;text-align:left';
+    b.textContent=x.model+' — '+x.name+'（'+x.width+'×'+x.height+'）';
+    b.onclick=()=>{
+     if(!hardwareChangeGuard('プリセット適用'))return;
+     cfg.custom=Object.assign(structuredClone(DEFAULT_CUSTOM),x,{id:'custom'});
+     cfg.deviceId='custom';saveCfg();syncPanel();renderDevice();sendDevice();
+     log('プリセットを適用: '+x.model+' '+x.name+'。OSを自動で割り振ります…');
+     fetchStoreOS().catch(e=>log('OS自動割り振り失敗: '+e.message));
+    };
+    box.appendChild(b);
+   });
+  }catch(e){box.innerHTML='<p class="hint">検索失敗: '+esc(e.message)+'</p>';}
+ };
+ $('btn-store-legacy').onclick=async()=>{try{await fetchStoreOS(true);if(Power.state==='no-media')startOSLoad();}catch(e){log('従来方式取得失敗: '+e.message);}};
+ $('btn-store').onclick=async()=>{try{await fetchStoreOS();if(Power.state==='no-media')startOSLoad();}catch(e){log('paaosstore取得失敗: '+e.message);alert('paaosstore取得失敗: '+e.message);}};
+ $('btn-os-file').onclick=()=>$('file-os').click();
+ $('file-os').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{await installOS(f,{kind:'file',filename:f.name});if(Power.state==='no-media')startOSLoad();}
+  catch(err){log('OSファイル読み込み失敗: '+err.message);alert(err.message);}
+ };
+ $('btn-os-url').onclick=async()=>{
+  const url=$('os-url').value.trim();if(!url)return;
+  try{log('URLからOS取得中…');const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
+   await installOS(await r.blob(),{kind:'url',url,filename:url.split('/').pop()});
+   if(Power.state==='no-media')startOSLoad();
+  }catch(e){log('URL取得失敗: '+e.message);alert('取得失敗（CORSの可能性）: '+e.message);}
+ };
+ $('btn-os-clear').onclick=async()=>{if(!hardwareChangeGuard('保存OSの削除'))return;if(!confirm('保存したOSを消しますか？'))return;
+  await kvDel(osKey());cfg.os=defaultConfig().os;saveCfg();refreshOsStatus();log('保存OSを削除');};
+ $('btn-bootgif-file').onclick=()=>$('file-bootgif').click();
+ $('file-bootgif').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  await kvSet('bootGifBlob:'+machine.id,f);cfg.bootGif={source:'file',url:'',name:f.name};saveCfg();
+  $('bootgif-status').textContent='boot.gif保存済み: '+f.name;log('boot.gifを保存: '+f.name);};
+ $('btn-bootgif-clear').onclick=async()=>{await kvDel('bootGifBlob:'+machine.id);await kvDel('bootGifCache:'+machine.id);
+  cfg.bootGif=defaultConfig().bootGif;saveCfg();$('bootgif-status').textContent='次回起動時にpaaosstoreから取得します';};
+ $('btn-shutdown-file').onclick=()=>$('file-shutdown').click();
+ $('file-shutdown').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  await kvSet('shutdownBlob:'+machine.id,f);$('shutdown-status').textContent='shutdown.png保存済み: '+f.name;log('shutdown.pngを保存: '+f.name);};
+ $('btn-shutdown-clear').onclick=async()=>{await kvDel('shutdownBlob:'+machine.id);await kvDel('shutdownCache:'+machine.id);
+  $('shutdown-status').textContent='次回シャットダウン時にpaaosstoreから取得します';};
+ const renderVdiskList=async()=>{
+  const box=$('vdisk-list');if(!box)return;
+  $('virtual-box').style.display=cfg.storage.mode==='virtual'?'block':'none';
+  if(cfg.storage.mode!=='virtual')return;
+  await VDisk.migrateLegacy().catch(()=>{});
+  const files=(await VDisk.all()).filter(r=>r.kind==='file').sort((a,b)=>a.path.localeCompare(b.path));
+  box.innerHTML=files.length?files.map(r=>'<div style="display:flex;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid rgba(128,128,128,.18)"><span style="flex:1;word-break:break-all">'+esc(r.path)+' <span style="opacity:.6">('+(r.size/1024).toFixed(1)+' KB)</span></span><button class="btn small danger" data-vdisk-del="'+esc(r.path)+'">削除</button></div>').join('')
+   :'<p class="hint">仮想ストレージは空です。アップロードするとOS側から選べます。</p>';
+  box.querySelectorAll('[data-vdisk-del]').forEach(b=>b.onclick=async()=>{await VDisk.remove(b.dataset.vdiskDel);log('仮想ストレージから削除: '+b.dataset.vdiskDel);renderVdiskList();});
+ };
+ window.renderVdiskList=renderVdiskList;
+ $('btn-vdisk-upload').onclick=()=>$('file-vdisk-upload').click();
+ $('btn-vdisk-refresh').onclick=renderVdiskList;
+ $('file-vdisk-upload').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  const dir=($('upload-dir').value||'').trim().replace(/^\/+|\/+$/g,'');
+  for(const f of files){
+   const path=(dir?dir+'/':'')+f.name;
+   try{await VDisk.write(path,f);log('仮想ストレージへアップロード: '+path+'（'+(f.size/1024).toFixed(1)+' KB）');}
+   catch(err){log('アップロード失敗: '+path+' '+err.message);}
+  }
+  renderVdiskList();
+ };
+ renderVdiskList();
+ $('btn-wipe-virtual').onclick=async()=>{if(!hardwareChangeGuard('仮想ディスク初期化'))return;if(confirm('このマシンの仮想ストレージを初期化しますか？')){await VDisk.wipe();log('仮想ストレージを初期化');renderVdiskList&&renderVdiskList();}};
+ $('btn-export').onclick=()=>exportConfig(false);
+ $('btn-export-full').onclick=()=>exportConfig(true);
+ $('btn-import').onclick=()=>$('file-import').click();
+ $('file-import').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importConfig(f);};
+ window.addEventListener('resize',renderDevice);
+ document.addEventListener('fullscreenchange',()=>setTimeout(renderDevice,60));
+}
+
+/* ---------- 構成の書き出し / 読み込み ---------- */
+function blobToB64(blob){return new Promise((res,rej)=>{const r=new FileReader();
+ r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(blob);});}
+function b64ToBlob(b64,type){const bin=atob(b64||'');const u8=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return new Blob([u8],{type:type||''});}
+async function exportConfig(full){
+ const data={format:'paaemu-config',version:1,exportedAt:new Date().toISOString(),machineName:machine.name,config:cfg};
+ if(full){
+  const os=await kvGet(osKey()).catch(()=>null);
+  if(os)data.osBlobB64=await blobToB64(os);
+  const files=await VDisk.all();data.virtualFiles=[];
+  for(const r of files)data.virtualFiles.push({kind:r.kind,name:r.name,path:r.path,type:r.type||'',
+   dataB64:r.kind==='file'&&r.blob?await blobToB64(r.blob):''});
+  const bg=await kvGet('bootGifBlob:'+machine.id).catch(()=>null)||await kvGet('bootGifBlob').catch(()=>null);if(bg)data.bootGifB64=await blobToB64(bg);
+  const sd=await kvGet('shutdownBlob:'+machine.id).catch(()=>null)||await kvGet('shutdownBlob').catch(()=>null);if(sd)data.shutdownB64=await blobToB64(sd);
+  const ls=await kvGet('localStorage:'+machine.id).catch(()=>null);if(ls)data.localStorage=ls;
+ }
+ const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ a.download='PaaEmu-'+device().name.replace(/[^\w\-]+/g,'_')+(full?'-full':'')+'.paaemu.json';
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ log('構成を書き出しました'+(full?'（OS+仮想ディスク込み）':''));
+}
+async function importConfig(file){
+ if(!hardwareChangeGuard('構成の読み込み'))return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(data.format!=='paaemu-config'||!data.config)throw new Error('PaaEmu構成ファイルではありません');
+  const nextCfg=normalizeCfg(data.config);
+  if(Array.isArray(data.virtualFiles)){
+   const nextDev=nextCfg.deviceId==='custom'?nextCfg.custom:(PRESETS.find(p=>p.id===nextCfg.deviceId)||PRESETS[1]);
+   let total=0;
+   for(const r of data.virtualFiles){
+    if(!validRpcPath(r.path)||!r.path)throw new Error('構成ファイル内のパスが不正です: '+r.path);
+    if(r.kind==='file')total+=Math.floor((r.dataB64||'').length*3/4);
+   }
+   if(total>(nextDev.storageGB||256)*1024*1024*1024)
+    throw new Error('仮想ディスク容量（'+nextDev.storageGB+'GB）を超えるため読み込めません');
+  }
+  /* 構成のみの書き出しではOS実物は移らない。メタ情報だけ新しくなって
+     実物が旧OSのまま、という食い違いを防ぐ */
+  if(!data.osBlobB64){
+   const existing=await kvGet(osKey()).catch(()=>null);
+   nextCfg.os=existing?cfg.os:{kind:'none',name:'',version:'',provider:'PaaPaaSeizin',build:'',url:'',filename:'',savedAt:0};
+  }
+  cfg=nextCfg;machine.cfg=cfg;
+  if(data.machineName)machine.name=data.machineName;
+  if(data.osBlobB64)await kvSet(osKey(),b64ToBlob(data.osBlobB64,'text/html'));
+  if(data.bootGifB64)await kvSet('bootGifBlob:'+machine.id,b64ToBlob(data.bootGifB64,'image/gif'));
+  if(data.shutdownB64)await kvSet('shutdownBlob:'+machine.id,b64ToBlob(data.shutdownB64,'image/png'));
+  if(data.localStorage)await kvSet('localStorage:'+machine.id,data.localStorage);
+  if(Array.isArray(data.virtualFiles)){
+   await VDisk.wipe();
+   for(const r of data.virtualFiles){
+    if(r.kind==='directory')await VDisk.mkdir(r.path);
+    else await VDisk.write(r.path,b64ToBlob(r.dataB64,r.type));
+   }
+  }
+  saveCfg();syncPanel();renderDevice();refreshOsStatus();sendDevice();sendSettings();
+  log('構成を読み込み・保存・反映しました');
+ }catch(e){log('構成読み込み失敗: '+e.message);alert(e.message);}
+}
+
+/* バッテリーは実機らしく増減する */
+let sleepDrainTicks=0;
+setInterval(()=>{
+ let changed=false;
+ if(cfg.settings.charging&&cfg.settings.battery<100){
+  const rate=cfg.settings.batteryHealth==='overheat'?1:(cfg.settings.charger==='ac'?2:1);
+  const slow=cfg.settings.charger==='usb'?(++sleepDrainTicks%2===0):true;
+  if(slow){cfg.settings.battery=Math.min(100,cfg.settings.battery+rate);changed=true;}}
+ else if(!cfg.settings.charging&&Power.state!=='off'&&Power.state!=='shutting-down'){
+  /* 起動中・UEFI・ブート中は毎分、スリープ中は10分ごとに減る */
+  const drain=Power.sleeping?(++sleepDrainTicks%10===0):true;
+  if(drain&&cfg.settings.battery>0){cfg.settings.battery=Math.max(0,cfg.settings.battery-1);changed=true;}
+  if(cfg.settings.battery<=0){log('バッテリー切れで電源OFF');powerOff(true);}
+ }
+ if(changed){saveCfg();syncBatteryUi();sendSettings();sendDevice();}
+},60000);
+
+/* ---------- 初期化：最初は必ず電源OFF ---------- */
+(async function init(){
+ bindPanel();syncPanel();renderDevice();setPowerUi();
+/* 実フォルダ設定なら、開いた時点で許可を取りに行く（ブラウザ仕様で要ジェスチャの場合は最初の操作で） */
+if(cfg.storage.mode==='host'){
+ ensureHostPermission(false).then(ok=>{
+  if(ok){log('実フォルダ許可済み');return;}
+  log('実フォルダの許可が必要です。画面を一度クリック／タップしてください');
+  const once=async()=>{window.removeEventListener('pointerdown',once,true);
+   if(await ensureHostPermission(true))log('実フォルダを許可しました。boot中に読み込みを済ませます');};
+  window.addEventListener('pointerdown',once,true);
+ });
+}
+ hostHandle=await kvGet(hostKey()).catch(()=>null);
+ syncPanel();await refreshOsStatus();
+ const bg=await kvGet('bootGifBlob').catch(()=>null);
+ const cache=await kvGet('bootGifCache:'+machine.id).catch(()=>null)||await kvGet('bootGifCache').catch(()=>null);
+ const sd=await kvGet('shutdownBlob').catch(()=>null);
+ const sdc=await kvGet('shutdownCache:'+machine.id).catch(()=>null)||await kvGet('shutdownCache').catch(()=>null);
+ $('shutdown-status').textContent=sd?'shutdown.png保存済み':sdc?'shutdown.png取得・保存済み（paaosstore）':'shutdown.png未保存（シャットダウン時にpaaosstoreから取得）';
+ $('bootgif-status').textContent=bg?('boot.gif保存済み: '+(cfg.bootGif.name||'ファイル'))
+  :cache?'boot.gif取得・保存済み（paaosstore）':'boot.gif未保存（起動時にpaaosstoreから取得）';
+ log('PaaEmu準備完了。電源ボタン長押しで起動');
+})();
+</script>
+<script>
+/* 設定カテゴリ切替・スマホ用シート・はじめにガイドの状態表示。
+   既存の機能やIDには触れず、表示の出し分けだけを行う。 */
+(function(){
+  const panel=document.getElementById('panel');
+  const backdrop=document.getElementById('panel-backdrop');
+  const mq=window.matchMedia('(max-width:860px)');
+  let dismissed=false;
+  try{dismissed=sessionStorage.getItem('paaemu-panel-dismissed')==='1';}catch(e){}
+
+  function showCat(name){
+    document.querySelectorAll('.cat-nav button').forEach(b=>{
+      const on=b.dataset.cat===name;
+      b.classList.toggle('active',on);
+      if(on)b.scrollIntoView({block:'nearest',inline:'center'});
+    });
+    document.querySelectorAll('.cat-pane').forEach(p=>{
+      p.classList.toggle('active',p.dataset.pane===name);
+    });
+    panel.scrollTop=0;
+    try{localStorage.setItem('paaemu-settings-cat',name);}catch(e){}
+  }
+  document.querySelectorAll('.cat-nav button').forEach(b=>{
+    b.addEventListener('click',()=>showCat(b.dataset.cat));
+  });
+  document.querySelectorAll('[data-goto]').forEach(b=>{
+    b.addEventListener('click',()=>showCat(b.dataset.goto));
+  });
+
+  function openPanel(){
+    panel.classList.add('open');
+    if(backdrop)backdrop.classList.add('open');
+  }
+  function closePanel(){
+    panel.classList.remove('open');
+    if(backdrop)backdrop.classList.remove('open');
+    dismissed=true;
+    try{sessionStorage.setItem('paaemu-panel-dismissed','1');}catch(e){}
+  }
+  const openBtn=document.getElementById('btn-panel-open');
+  const closeBtn=document.getElementById('btn-panel-close');
+  if(openBtn)openBtn.addEventListener('click',openPanel);
+  if(closeBtn)closeBtn.addEventListener('click',closePanel);
+  if(backdrop)backdrop.addEventListener('click',closePanel);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&mq.matches&&panel.classList.contains('open'))closePanel();
+  });
+  mq.addEventListener&&mq.addEventListener('change',e=>{
+    if(!e.matches){panel.classList.remove('open');if(backdrop)backdrop.classList.remove('open');}
+  });
+
+  /* ガイドのボタンは既存ボタンをそのまま押す（処理は従来どおり） */
+  const guideStore=document.getElementById('btn-guide-store');
+  const guideFile=document.getElementById('btn-guide-file');
+  if(guideStore)guideStore.addEventListener('click',()=>document.getElementById('btn-store').click());
+  if(guideFile)guideFile.addEventListener('click',()=>document.getElementById('btn-os-file').click());
+
+  function text(id){const el=document.getElementById(id);return el?el.textContent.trim():'';}
+  function setText(id,value){const el=document.getElementById(id);if(el&&el.textContent!==value)el.textContent=value;}
+
+  let autoOpened=false;
+  function syncGuide(){
+    const vmName=document.getElementById('vm-name');
+    setText('guide-machine',vmName&&vmName.value?vmName.value:'-');
+    setText('guide-device',text('toolbar-title')||'-');
+    const os=text('os-status');
+    const osInstalled=os.indexOf('保存済み')===0;
+    setText('guide-os',osInstalled?os.split('\n')[0].replace(/^保存済み:\s*/,''):'未選択（まだ入っていません）');
+    const power=text('power-pill')||'OFF';
+    setText('guide-power',power);
+    const step1=document.getElementById('guide-step-1');
+    const step2=document.getElementById('guide-step-2');
+    const step3=document.getElementById('guide-step-3');
+    if(step1)step1.classList.add('done');
+    if(step2)step2.classList.toggle('done',osInstalled);
+    if(step3)step3.classList.toggle('done',power!=='OFF');
+    /* スマホでOS未選択の初回だけ、ガイドを開いて入れ方を見せる */
+    if(!autoOpened&&mq.matches&&!dismissed&&os&&!osInstalled){
+      autoOpened=true;
+      showCat('guide');
+      setTimeout(openPanel,350);
+    }
+    if(osInstalled)autoOpened=true;
+  }
+
+  let savedCat='guide';
+  try{savedCat=localStorage.getItem('paaemu-settings-cat')||'guide';}catch(e){}
+  if(!document.querySelector('[data-pane="'+savedCat+'"]'))savedCat='guide';
+  showCat(savedCat);
+  syncGuide();
+
+  const observer=new MutationObserver(syncGuide);
+  ['os-status','power-pill','toolbar-title'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el)observer.observe(el,{childList:true,characterData:true,subtree:true});
+  });
+  const vmName=document.getElementById('vm-name');
+  if(vmName)vmName.addEventListener('input',syncGuide);
+  setInterval(syncGuide,1500);
+})();
+</script>
+</body>
+</html>
