@@ -301,7 +301,7 @@
     "cameraPos": "center",
     "cameraSize": 27,
     "cameraOffset": 18,
-    "cameraX": -4,
+    "cameraX": 0,
     "safe": {
       "top": 0,
       "right": 0,
