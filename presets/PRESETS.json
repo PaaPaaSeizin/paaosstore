@@ -204,7 +204,7 @@
     "bezel": 10,
     "bezelTop": 15,
     "bezelBottom": 15,
-    "camera": "punch",
+    "camera": "none",
     "cameraPos": "right",
     "cameraSize": 20,
     "cameraOffset": 12,
