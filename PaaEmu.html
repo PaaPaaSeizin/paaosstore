@@ -415,7 +415,13 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
   <!-- デバイス -->
   <section class="cat-pane" data-pane="device">
     <h2 class="cat-title">デバイス</h2>
-    <p class="cat-desc">機種の形・画面・性能を決めます。起動中の変更は、電源を切ってから反映されます。</p>
+    <p class="cat-desc">機種の形・画面・性能を決めます。通常、起動中の変更は電源を切ってから反映されます。</p>
+
+    <div class="group">
+      <h3>編集モード <span class="badge">試験的</span></h3>
+      <label class="check-row"><input type="checkbox" id="live-edit-mode"><span>電源を切らずに編集する<small>ONの間、機種・カスタム構成・モデルプリセット・ストレージ設定を起動したまま反映します。OSや画面表示が追従しない場合は再起動してください。OS削除・初期化・マシン切替は対象外です。</small></span></label>
+      <p class="hint" id="live-edit-status">現在OFF：起動中に編集すると、電源を切る確認が出ます。</p>
+    </div>
 
     <div class="group">
       <h3>機種プリセット</h3>
@@ -431,7 +437,7 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
 
     <div class="group">
       <h3>モデルでプリセットを探す</h3>
-      <p class="hint">paaosstoreの登録モデルから機種構成を適用します。適用すると、そのモデル向けOSも自動で割り振られます。</p>
+      <p class="hint">paaosstoreの登録モデルから機種構成を適用します。通常は適用時に、そのモデル向けOSも自動で割り振られます。電源を切らずに編集モードで起動中に適用した場合は、再起動を避けるためOSの自動割り振りを行いません。</p>
       <label class="f" for="preset-model">モデル名</label>
       <div class="row"><input type="text" id="preset-model" placeholder="例: PAA-HIGHPHONE"><button class="btn" id="btn-preset-search">探す</button></div>
       <div id="preset-results"></div>
@@ -479,7 +485,7 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
             <option value="left">左</option><option value="center">中央</option><option value="right">右</option></select></div>
           <div><label class="f" for="c-camera-size">カメラ大きさ(px)</label><input type="number" id="c-camera-size" min="8" max="60"></div>
           <div><label class="f" for="c-camera-offset">上からの距離(px)</label><input type="number" id="c-camera-offset" min="0" max="60"></div>
-          <div><label class="f" for="c-camera-x">横位置の微調整(px)</label><input type="range" id="c-camera-x" min="-160" max="160" step="1"></div>
+          <div><label class="f" for="c-camera-x">横位置の微調整(px)</label><input type="number" id="c-camera-x" min="-160" max="160" step="1" inputmode="numeric" title="左へはマイナス、右へはプラスの数値を入力"></div>
           <div><label class="f" for="c-safe-top">上セーフエリア</label><input type="number" id="c-safe-top" min="0" max="80"></div>
           <div><label class="f" for="c-safe-bottom">下セーフエリア</label><input type="number" id="c-safe-bottom" min="0" max="80"></div>
         </div>
@@ -563,7 +569,7 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
       <h3>保存先の方式</h3>
       <label class="f" for="storage-mode">ストレージ方式</label>
       <select id="storage-mode"><option value="virtual">仮想API（IndexedDB）</option><option value="host">実フォルダ（FileSystem Access API）</option></select>
-      <p class="hint">分からなければ「仮想API」のままで大丈夫です。実フォルダは、PC上のフォルダをそのままOSのストレージとして使いたい場合に選びます。変更は次回起動から反映されます。</p>
+      <p class="hint">分からなければ「仮想API」のままで大丈夫です。実フォルダは、PC上のフォルダをそのままOSのストレージとして使いたい場合に選びます。通常は次回起動から反映されます。電源を切らずに編集モードでは起動中にも切り替わりますが、OS側の表示が追従しない場合があります。</p>
       <div id="host-box">
         <p class="hint" id="host-status">実フォルダ未選択</p>
         <button class="btn guide-main-btn" id="btn-host-pick">実フォルダを選ぶ</button>
@@ -717,7 +723,7 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
 'use strict';
 const $=id=>document.getElementById(id);
 const STORE_RAW='https://raw.githubusercontent.com/PaaPaaSeizin/paaosstore/main/';
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,Number(v)||a));
+const clamp=(v,a,b)=>{const n=Number(v);return Math.max(a,Math.min(b,Number.isFinite(n)?n:a));};
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 function log(m){const el=$('log');el.textContent=(new Date().toLocaleTimeString()+' '+m+'\n'+el.textContent).slice(0,3000);console.log('[PaaEmu]',m);}
 
@@ -735,13 +741,14 @@ function defaultConfig(){return{
  os:{kind:'none',name:'',version:'',provider:'PaaPaaSeizin',build:'',url:'',filename:'',savedAt:0,deliveryMode:'model'},
  uefi:{bootSeconds:5,showLog:true,fastBoot:false,bootOrder:'internal',autoUpdate:false},
  storage:{mode:'virtual',profile:'default',hostName:''},
- settings:{brightness:.85,volume:.7,muted:false,orientation:'portrait',rotation:0,battery:86,charging:false,charger:'none',batteryHealth:'good',hingeAngle:180},
+ settings:{brightness:.85,volume:.7,muted:false,orientation:'portrait',rotation:0,battery:86,charging:false,charger:'none',batteryHealth:'good',hingeAngle:180,liveEditMode:false},
  bootGif:{source:'store',url:STORE_RAW+'boot.gif',name:''}
 };}
 function normalizeCfg(c){c=Object.assign(defaultConfig(),c||{});
  c.uefi=Object.assign(defaultConfig().uefi,c.uefi);c.storage=Object.assign(defaultConfig().storage,c.storage);
  c.settings=Object.assign(defaultConfig().settings,c.settings);c.os=Object.assign(defaultConfig().os,c.os);
  c.bootGif=Object.assign(defaultConfig().bootGif,c.bootGif);c.custom=Object.assign(structuredClone(DEFAULT_CUSTOM),c.custom);
+ c.custom.cameraX=clamp(c.custom.cameraX==null?0:c.custom.cameraX,-160,160);
  return c;}
 let store={machines:[],activeId:''};
 try{const raw=localStorage.getItem('paaemu-store-v1');
@@ -1119,7 +1126,7 @@ function renderDevice(){
  /* カメラ：#screen の内側座標で正確に中央。回転時は辺の中央へ回る */
  const cam=$('camera');cam.style.display=d.camera==='none'?'none':'block';
  const camPos=d.cameraPos||'center';
- const camFrac=camPos==='left'?0.14:camPos==='right'?0.86:0.5;const camX=d.cameraX||0;
+ const camFrac=camPos==='left'?0.14:camPos==='right'?0.86:0.5;const camX=clamp(d.cameraX==null?0:d.cameraX,-160,160);
  const camCenter=(w,h,edgeInset)=>{
   cam.style.width=w+'px';cam.style.height=h+'px';
   if(rot===0){cam.style.left=(d.width*camFrac-w/2+camX)+'px';cam.style.top=edgeInset+'px';cam.style.transform='';}
@@ -1264,7 +1271,7 @@ async function renderUefi(){
    +'<dt>Storage controller</dt><dd>'+(cfg.storage.mode==='host'?'Host folder: '+esc(cfg.storage.hostName||'(not selected)'):'Virtual disk: '+esc(cfg.storage.profile)+' / used '+(used/1024/1024).toFixed(1)+' MB')+'</dd>'
    +'<dt>Network</dt><dd>'+esc(cfg.settings.networkOverride||d.network)+'</dd>'
    +'<dt>Battery</dt><dd>'+cfg.settings.battery+'% / health: '+esc(cfg.settings.batteryHealth||'good')+'</dd></dl>'
-   +'<p class="uefi-note">ここは表示のみです。ハードウェアの構成変更は電源OFF時にエミュレーター側で行います。</p>'
+   +'<p class="uefi-note">'+(liveEditModeEnabled()?'ここは表示のみです。試験的な「電源を切らずに編集」モードがONのため、対象の構成変更はエミュレーター側で起動したまま反映できます。':'ここは表示のみです。ハードウェアの構成変更は電源OFF時にエミュレーター側で行います。')+'</p>'
    +uefiMenu([['back','Back']]));
  }else if(uefiTab==='maintenance'){
   uefiShell('Boot Maintenance Manager',
@@ -1461,7 +1468,7 @@ async function startOSLoad(){
   const body=document.querySelector('.uefi-body');
   if(body)body.insertAdjacentHTML('afterbegin','<p class="status" style="color:#ffd28a">実フォルダの許可が必要です。「実フォルダを選ぶ」か、許可後に「保存して起動」してください。</p>'
    +'<button class="btn primary" id="host-allow">実フォルダを許可して起動</button>');
-  const b=$('host-allow');if(b)b.onclick=async()=>{if(await ensureHostPermission(true))startOSLoad();else await pickHostFolder();};
+  const b=$('host-allow');if(b)b.onclick=async()=>{if(await ensureHostPermission(true))startOSLoad();else await pickHostFolder(true);};
   setPowerUi();return;
  }
  Power.state='booting';Power.osBooted=false;Power.osReady=false;Power.splashDone=false;Power.bootStartedAt=Date.now();
@@ -1786,41 +1793,51 @@ async function deleteMachine(){
 }
 
 /* ---------- 左パネル（全設定：即保存・即反映） ---------- */
-function syncPanel(){renderVmList();
+function syncPanel(forceCustom){renderVmList();
  $('device-select').value=cfg.deviceId;$('zoom').value=cfg.zoom;
 $('storage-mode').value=cfg.storage.mode;
  $('storage-profile').value=cfg.storage.profile;
  $('boot-seconds').value=cfg.uefi.bootSeconds;$('auto-update').checked=cfg.uefi.autoUpdate===true;
+ const liveEdit=$('live-edit-mode');if(liveEdit)liveEdit.checked=cfg.settings.liveEditMode===true;
+ const liveEditStatus=$('live-edit-status');if(liveEditStatus)liveEditStatus.textContent=cfg.settings.liveEditMode===true?'現在ON：起動中でも対象の設定を電源を切らずに反映します。':'現在OFF：起動中に編集すると、電源を切る確認が出ます。';
  $('host-status').textContent=hostHandle?('選択済み: '+(hostHandle.name||cfg.storage.hostName)):(cfg.storage.hostName?'保存済み: '+cfg.storage.hostName+'（許可が必要な場合あり）':'実フォルダ未選択');
  $('host-box').style.display=cfg.storage.mode==='host'?'block':'none';
  if(window.renderVdiskList)renderVdiskList();
  const c=cfg.custom;
- const editingCustom=$('custom-box').contains(document.activeElement);
+ const customBox=$('custom-box');
+ if(customBox.dataset.dirtyMachine&&customBox.dataset.dirtyMachine!==machine.id)delete customBox.dataset.dirtyMachine;
+ const editingCustom=!forceCustom&&(customBox.contains(document.activeElement)||customBox.dataset.dirtyMachine===machine.id);
  if(!editingCustom){$('c-name').value=c.name;$('c-maker').value=c.maker;$('c-model').value=c.model||'';$('c-type').value=c.type;
  $('c-width').value=c.width;$('c-height').value=c.height;$('c-dpr').value=c.dpr;
  $('c-refresh').value=c.refreshRate;$('c-radius').value=c.radius;$('c-bezel').value=c.bezel;
  $('c-camera').value=c.camera;$('c-safe-top').value=c.safe.top;$('c-safe-bottom').value=c.safe.bottom;
  $('c-dpi').value=c.dpi||420;$('c-fold-state').value=c.foldState||'open';
- $('c-camera-pos').value=c.cameraPos||'center';$('c-camera-size').value=c.cameraSize||20;$('c-camera-offset').value=c.cameraOffset==null?12:c.cameraOffset;$('c-camera-x').value=c.cameraX||0;
+ $('c-camera-pos').value=c.cameraPos||'center';$('c-camera-size').value=c.cameraSize||20;$('c-camera-offset').value=c.cameraOffset==null?12:c.cameraOffset;$('c-camera-x').value=clamp(c.cameraX==null?0:c.cameraX,-160,160);
  $('c-cpu').value=c.cpu;$('c-cores').value=c.cores;$('c-clock').value=c.clock;
  $('c-gpu').value=c.gpu;$('c-ram').value=c.ramGB;$('c-storage').value=c.storageGB;
  $('c-battery').value=c.batteryMah;$('c-network').value=c.network;}
  syncBatteryUi();syncFoldUi();
  applyBrightnessLayer();
 }
-async function pickHostFolder(){
- if(Power.state==='running'&&!hardwareChangeGuard('実フォルダの変更'))return;
+async function pickHostFolder(fromUefiPermission){
+ /* UEFIの実フォルダ許可画面から選ぶ正規経路だけは、電源確認なしで選び直せる */
+ const uefiPermissionPath=fromUefiPermission===true||!!$('host-allow');
+ if(Power.state!=='off'&&!uefiPermissionPath&&!hardwareChangeGuard('実フォルダの変更'))return;
  if(!window.showDirectoryPicker){alert('このブラウザはFileSystem Access APIに未対応です。仮想APIを使ってください。');return;}
  hostHandle=await window.showDirectoryPicker({mode:'readwrite'});
  const p=await hostHandle.requestPermission({mode:'readwrite'});
  if(p!=='granted')throw new Error('フォルダ許可が拒否されました');
  cfg.storage.mode='host';cfg.storage.hostName=hostHandle.name;
  await kvSet(hostKey(),hostHandle);saveCfg();syncPanel();
- log('実フォルダを設定: '+hostHandle.name+'（次回起動から反映）');
+ log('実フォルダを設定: '+hostHandle.name+(liveEditModeEnabled()&&Power.state!=='off'?'（電源を切らずに編集モード：起動中のOSからも切り替わります）':'（次回起動から反映）'));
  if(Power.state==='uefi')renderUefi();
 }
+const LIVE_EDIT_TARGETS=new Set(['機種変更','カスタム構成の変更','プリセット適用','ストレージ方式の変更','仮想ディスクの切替','実フォルダの変更']);
+function liveEditModeEnabled(){return !!(cfg&&cfg.settings&&cfg.settings.liveEditMode===true);}
 function hardwareChangeGuard(what){
  if(Power.state==='off')return true;
+ if(liveEditModeEnabled()&&Power.state!=='shutting-down'&&LIVE_EDIT_TARGETS.has(what)){
+  log('電源を切らずに編集（試験的）: '+what+'を起動したまま反映します');return true;}
  if(confirm(what+'は実機では起動中に変更できません。電源を切ってから反映しますか？')){powerOff(true);return true;}
  return false;
 }
@@ -1899,11 +1916,12 @@ function bindPanel(){
      const id='vm-'+Date.now().toString(36);
      const c=defaultConfig();
      c.custom=Object.assign(structuredClone(DEFAULT_CUSTOM),x,{id:'custom'});
+     c.custom.cameraX=clamp(c.custom.cameraX==null?0:c.custom.cameraX,-160,160);
      c.deviceId='custom';c.storage.profile=id;
      const m={id,name:x.name+'（'+x.model+'）',cfg:c};
      store.machines.push(m);
      store.activeId=id;machine=m;cfg=c;hostHandle=null;
-     saveCfg();syncPanel();renderDevice();refreshOsStatus();setPowerUi();
+     saveCfg();syncPanel(true);renderDevice();refreshOsStatus();setPowerUi();
      box.innerHTML='';
      log('モデルからマシン追加: '+x.model+' '+x.name);
     };
@@ -1918,16 +1936,19 @@ function bindPanel(){
  const sel=$('device-select');
  sel.innerHTML=PRESETS.map(p=>'<option value="'+p.id+'">'+esc(p.maker+' '+p.name+'（'+p.width+'×'+p.height+'）')+'</option>').join('')
   +'<option value="custom">カスタム構成</option>';
- sel.onchange=()=>{if(!hardwareChangeGuard('機種変更')){sel.value=cfg.deviceId;return;}cfg.deviceId=sel.value;saveCfg();renderDevice();sendDevice();log('機種変更: '+device().name);};
+ sel.onchange=()=>{if(!hardwareChangeGuard('機種変更')){sel.value=cfg.deviceId;return;}cfg.deviceId=sel.value;saveCfg();syncPanel();renderDevice();sendDevice();log('機種変更: '+device().name);};
  $('zoom').onchange=e=>{cfg.zoom=e.target.value;saveCfg();renderDevice();};
  $('brightness').oninput=e=>{cfg.settings.brightness=Number(e.target.value)/100;saveCfg();sendSettings('brightness');};
  $('volume').oninput=e=>{cfg.settings.volume=Number(e.target.value)/100;cfg.settings.muted=cfg.settings.volume===0;saveCfg();sendSettings('volume');};
- $('storage-mode').onchange=e=>{if(!hardwareChangeGuard('ストレージ方式の変更')){e.target.value=cfg.storage.mode;return;}cfg.storage.mode=e.target.value;saveCfg();syncPanel();log('ストレージ方式: '+cfg.storage.mode+'（次回起動から反映）');};
- $('storage-profile').onchange=e=>{if(!hardwareChangeGuard('仮想ディスクの切替')){e.target.value=cfg.storage.profile;return;}cfg.storage.profile=e.target.value.trim()||'default';saveCfg();log('仮想ディスク名: '+cfg.storage.profile+'（実体はマシンごとに分離）');};
+ $('storage-mode').onchange=e=>{if(!hardwareChangeGuard('ストレージ方式の変更')){e.target.value=cfg.storage.mode;return;}cfg.storage.mode=e.target.value;saveCfg();syncPanel();log('ストレージ方式: '+cfg.storage.mode+(liveEditModeEnabled()&&Power.state!=='off'?'（電源を切らずに編集モード：起動中のOSからも切り替わります）':'（次回起動から反映）'));};
+ $('storage-profile').onchange=e=>{if(!hardwareChangeGuard('仮想ディスクの切替')){e.target.value=cfg.storage.profile;return;}cfg.storage.profile=e.target.value.trim()||'default';e.target.value=cfg.storage.profile;saveCfg();log('仮想ディスク名: '+cfg.storage.profile+'（実体はマシンごとに分離）');};
  $('auto-update').onchange=e=>{cfg.uefi.autoUpdate=e.target.checked;saveCfg();log('自動アップデート: '+(e.target.checked?'ON':'OFF'));};
+ $('live-edit-mode').onchange=e=>{cfg.settings.liveEditMode=e.target.checked;saveCfg();syncPanel();log('電源を切らずに編集モード（試験的）: '+(e.target.checked?'ON':'OFF'));};
  $('boot-seconds').oninput=e=>{if(e.target.value==='')return;cfg.uefi.bootSeconds=clamp(e.target.value,0,15);saveCfg();};
  $('btn-host-pick').onclick=()=>pickHostFolder().catch(e=>{if(e.name!=='AbortError')log('実フォルダ選択エラー: '+e.message);});
  $('btn-custom').onclick=()=>{$('custom-box').open=true;$('custom-box').scrollIntoView({behavior:'smooth'});};
+ const markCustomDirty=e=>{if(e.target.id&&e.target.id.startsWith('c-'))$('custom-box').dataset.dirtyMachine=machine.id;};
+ $('custom-box').addEventListener('input',markCustomDirty);$('custom-box').addEventListener('change',markCustomDirty);
  $('c-ratio').onchange=e=>{
   if(!e.target.value)return;const[a,b]=e.target.value.split(':').map(Number);
   const w=Number($('c-width').value)||390;$('c-height').value=Math.round(w*b/a);
@@ -1957,7 +1978,7 @@ function bindPanel(){
    cpu:$('c-cpu').value||'Paa Silicon',cores:clamp($('c-cores').value,1,64),clock:clamp($('c-clock').value,.5,6),
    gpu:$('c-gpu').value||'Paa GPU',ramGB:clamp($('c-ram').value,1,128),storageGB:clamp($('c-storage').value,1,4096),
    batteryMah:clamp($('c-battery').value,100,30000),network:$('c-network').value};
-  cfg.deviceId='custom';saveCfg();syncPanel();renderDevice();sendDevice();
+  cfg.deviceId='custom';delete $('custom-box').dataset.dirtyMachine;saveCfg();syncPanel(true);renderDevice();sendDevice();
   log('カスタム構成を保存・反映: '+cfg.custom.width+'×'+cfg.custom.height+' / RAM '+cfg.custom.ramGB+'GB / '+cfg.custom.storageGB+'GB');
  };
  $('btn-preset-search').onclick=async()=>{
@@ -1976,9 +1997,14 @@ function bindPanel(){
     b.onclick=()=>{
      if(!hardwareChangeGuard('プリセット適用'))return;
      cfg.custom=Object.assign(structuredClone(DEFAULT_CUSTOM),x,{id:'custom'});
-     cfg.deviceId='custom';saveCfg();syncPanel();renderDevice();sendDevice();
-     log('プリセットを適用: '+x.model+' '+x.name+'。OSを自動で割り振ります…');
-     fetchStoreOS().catch(e=>log('OS自動割り振り失敗: '+e.message));
+     cfg.custom.cameraX=clamp(cfg.custom.cameraX==null?0:cfg.custom.cameraX,-160,160);
+     cfg.deviceId='custom';delete $('custom-box').dataset.dirtyMachine;saveCfg();syncPanel(true);renderDevice();sendDevice();
+     if(liveEditModeEnabled()&&Power.state!=='off'){
+      log('プリセットを適用: '+x.model+' '+x.name+'。電源を切らずに編集モードのため、OS自動割り振りは行いません');
+     }else{
+      log('プリセットを適用: '+x.model+' '+x.name+'。OSを自動で割り振ります…');
+      fetchStoreOS().catch(e=>log('OS自動割り振り失敗: '+e.message));
+     }
     };
     box.appendChild(b);
    });
@@ -2103,7 +2129,7 @@ async function importConfig(file){
     else await VDisk.write(r.path,b64ToBlob(r.dataB64,r.type));
    }
   }
-  saveCfg();syncPanel();renderDevice();refreshOsStatus();sendDevice();sendSettings();
+  delete $('custom-box').dataset.dirtyMachine;saveCfg();syncPanel(true);renderDevice();refreshOsStatus();sendDevice();sendSettings();
   log('構成を読み込み・保存・反映しました');
  }catch(e){log('構成読み込み失敗: '+e.message);alert(e.message);}
 }
