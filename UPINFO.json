@@ -4,9 +4,9 @@
   "description": "・アニメーション改良",
   "delivery": {
     "structure": "<versionDir>/<model>/os.zip",
-    "versionDir": "Paa Watch OS 1.5",
-    "generic": "Paa Watch OS 1.5/Generic/os.zip",
-    "modelPattern": "Paa Watch OS 1.5/{model}/os.zip",
+    "versionDir": "PaaOS Glide 3.5",
+    "generic": "PaaOS Glide 3.5/Generic/os.zip",
+    "modelPattern": "PaaOS Glide 3.5/{model}/os.zip",
     "fallback": "generic",
     "autoSelectByModel": true,
     "presets": "presets/PRESETS.json",
