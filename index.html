@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PaaOS App Store Manager</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <style>
@@ -26,29 +27,90 @@
         .inline-flex { display: flex; gap: 10px; align-items: center; }
         .inline-flex > * { flex: 1; }
         .inline-flex > button { flex: 0 0 auto; width: auto; }
+    
+        body { max-width: 1180px; }
+        .layout { display: flex; gap: 20px; align-items: flex-start; }
+        .cat-nav { flex: 0 0 210px; position: sticky; top: 16px; display: flex; flex-direction: column; gap: 6px; }
+        .cat-nav button { text-align: left; background: white; color: #222; border: 1px solid #ddd; margin: 0; padding: 12px 14px; font-size: 15px; }
+        .cat-nav button .sub { display: block; font-weight: normal; font-size: 12px; color: #888; margin-top: 2px; }
+        .cat-nav button.active { background: #0078d4; color: white; border-color: #0078d4; }
+        .cat-nav button.active .sub { color: #d6e9f8; }
+        .panels { flex: 1; min-width: 0; }
+        .panel { display: none; }
+        .panel.active { display: block; }
+        .panel-head { margin: 4px 0 16px; }
+        .panel-head h2 { margin: 0 0 4px; font-size: 24px; }
+        .panel-head p { margin: 0; color: #555; }
+        .entry-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(230px,1fr)); gap: 12px; }
+        .entry { background: white; border: 1px solid #ddd; border-radius: 12px; padding: 16px; text-align: left; color: #222; margin: 0; }
+        .entry .t { font-size: 17px; font-weight: bold; display: block; }
+        .entry .d { font-weight: normal; font-size: 13px; color: #666; display: block; margin-top: 4px; line-height: 1.5; }
+        .url-row { display: flex; gap: 10px; align-items: center; }
+        .url-row input { flex: 1; }
+        .url-row button { flex: 0 0 auto; width: auto; }
+        @media (max-width: 760px) {
+            body { padding: 12px; }
+            .layout { flex-direction: column; }
+            .cat-nav { position: sticky; top: 0; z-index: 10; flex: none; width: 100%; flex-direction: row; overflow-x: auto; padding: 8px 0; background: #f5f5f5; }
+            .cat-nav button { flex: 0 0 auto; width: auto; white-space: nowrap; padding: 10px 14px; }
+            .cat-nav button .sub { display: none; }
+            .panels { width: 100%; }
+        }
     </style>
 </head>
 <body>
     <h1>📦 PaaOS アプリストア管理</h1>
-    <div class="card">
-        <h2>設定</h2>
-        <form id="settings-form">
-            <label>GitHub トークン</label>
-            <input type="password" id="token" name="token" 
-                   placeholder="ghp_xxxx" 
-                   autocomplete="current-password">
-
-            <label>リポジトリ（owner/repo）</label>
-            <input type="text" id="repo" name="repo" 
-                   value="PaaPaaSeizin/paaosstore" readonly>
-
-            <label>ブランチ</label>
-            <input type="text" id="branch" name="branch" 
-                   value="main" readonly>
-        </form>
-    </div>
-
-    <div class="card">
+    <div class="layout">
+        <nav class="cat-nav" aria-label="管理カテゴリ">
+            <button type="button" data-cat="home">はじめに<span class="sub">状態と入口</span></button>
+            <button type="button" data-cat="paaemu">PaaEmu配信<span class="sub">PaaEmu.htmlの更新</span></button>
+            <button type="button" data-cat="apps">アプリ管理<span class="sub">アプリの登録・更新</span></button>
+            <button type="button" data-cat="update">アップデート配信<span class="sub">OSアップデート</span></button>
+            <button type="button" data-cat="presets">モデル別プリセット<span class="sub">機種とモデル別OS</span></button>
+            <button type="button" data-cat="assets">システムアセット<span class="sub">boot・壁紙など</span></button>
+            <button type="button" data-cat="settings">設定<span class="sub">トークン・リポジトリ</span></button>
+        </nav>
+        <main class="panels">
+        <section class="panel" data-panel="home">
+            <div class="panel-head"><h2>はじめに</h2><p>やりたいことを選ぶと、該当する管理画面へ移動します。</p></div>
+            <div class="card">
+                <h2>いまの状態</h2>
+                <div id="homeStatus" class="status">確認中…</div>
+            </div>
+            <div class="entry-grid">
+                <button type="button" class="entry" data-goto="paaemu"><span class="t">PaaEmuを更新する</span><span class="d">新しいPaaEmu.htmlをアップロードして配信します。紹介ページのダウンロード先もここです。</span></button>
+                <button type="button" class="entry" data-goto="apps"><span class="t">アプリを登録・更新する</span><span class="d">PaaOSアプリの新規登録と、既存アプリの更新を行います。</span></button>
+                <button type="button" class="entry" data-goto="update"><span class="t">OSアップデートを配信する</span><span class="d">UP_*.zipとUPINFO.jsonで、従来方式のアップデートを配信します。</span></button>
+                <button type="button" class="entry" data-goto="presets"><span class="t">機種プリセットを管理する</span><span class="d">モデル登録と、モデル別os.zipの配信を行います。</span></button>
+                <button type="button" class="entry" data-goto="assets"><span class="t">システムアセットを置く</span><span class="d">boot・shutdown・wallpaperなどのシステムファイルを配置します。</span></button>
+                <button type="button" class="entry" data-goto="settings"><span class="t">設定を確認する</span><span class="d">GitHubトークンと配信先リポジトリの設定です。アップロード前にここを確認します。</span></button>
+            </div>
+        </section>
+        <section class="panel" data-panel="paaemu">
+            <div class="panel-head"><h2>PaaEmu配信</h2><p>PaaEmu本体（PaaEmu.html）の配信状態の確認と更新を行います。</p></div>
+            <div class="card">
+                <h2>配信中のPaaEmu</h2>
+                <div id="emuCurrent" class="status">確認中…</div>
+                <label>配信URL（紹介ページのダウンロード先）</label>
+                <div class="url-row">
+                    <input type="text" id="emuUrl" readonly>
+                    <button type="button" id="emuCopyBtn">コピー</button>
+                </div>
+                <button type="button" id="emuCheckBtn">配信状態を再確認</button>
+            </div>
+            <div class="card">
+                <h2>PaaEmuをアップロード</h2>
+                <p>選んだHTMLファイルの中身を、ファイル名に関わらず <strong>PaaEmu.html</strong> として配信します。すでに配信中のPaaEmu.htmlは上書きされます。</p>
+                <label>PaaEmuのHTMLファイル</label>
+                <input type="file" id="emuFile" accept=".html,text/html">
+                <div class="progress-bar" id="emuProgressBar"><div class="fill" id="emuProgressFill"></div></div>
+                <button type="button" id="emuUploadBtn">PaaEmu.htmlとしてアップロード</button>
+                <div id="emuStatus" class="status">準備完了</div>
+            </div>
+        </section>
+        <section class="panel" data-panel="apps">
+            <div class="panel-head"><h2>アプリ管理</h2><p>PaaOSアプリの新規登録と既存アプリの更新を行います。</p></div>
+<div class="card">
         <h2>既存アプリを選択（更新用）</h2>
         <div class="flex-row">
             <button id="loadAppsBtn">📋 アプリ一覧を読み込む</button>
@@ -58,8 +120,7 @@
         </div>
         <div id="loadStatus" class="status" style="margin-top:10px;">まだ読み込んでいません</div>
     </div>
-
-    <div class="card">
+<div class="card">
         <h2>アプリ情報</h2>
         
         <div class="warning">
@@ -96,15 +157,15 @@
         <button id="uploadBtn">アップロード（新規追加／更新）</button>
         <div id="status" class="status">準備完了</div>
     </div>
-
-    <div class="card">
+<div class="card">
         <h2>現在の apps.json（確認用）</h2>
         <button id="listBtn">🔄 JSONを最新表示</button>
         <pre id="appList" style="background:#eee; padding:10px; border-radius:8px; max-height:300px; overflow:auto;"></pre>
     </div>
-
-    <!-- ===== 新規追加: アップデート管理カード ===== -->
-    <div class="card">
+        </section>
+        <section class="panel" data-panel="update">
+            <div class="panel-head"><h2>アップデート配信</h2><p>従来方式のOSアップデート（UP_*.zip＋UPINFO.json）を配信します。</p></div>
+<div class="card">
         <h2>🔄 アップデート管理</h2>
         <p>バージョン管理と更新ファイル（UP_*.zip）をアップロードします。</p>
         <div class="warning">
@@ -157,8 +218,74 @@
         <div id="updateStatus" class="status">準備完了</div>
         
     </div>
-        <!-- ===== 新規追加: システムアセット管理カード ===== -->
-    <div class="card">
+        </section>
+        <section class="panel" data-panel="presets">
+            <div class="panel-head"><h2>モデル別プリセット</h2><p>機種プリセットの登録と、モデル別OS（os.zip）の配信を行います。</p></div>
+<section id="preset-manager" class="card">
+      <h2>📱 モデル別プリセット管理</h2>
+      <p>管理者がプリセットを登録します。ユーザーはPaaEmuでプリセットを選ぶと、構成・スペック・サイズが決まり、OSが自動で割り振られます。アップデートはモデルごとに個別配信され、モデル該当なしはGenericが来ます。自動で選別されるので、ユーザーが手で選ぶ必要はありません。従来方式（UPINFO＋UP_*.zip）も残りますが、新方式のアプデは従来方式OSには来ません。</p>
+      <pre>PaaOS Glide 3.5/
+|- Generic/
+|  |- os.zip        ← 共通OS
+|- &lt;モデル名&gt;/
+   |- os.zip        ← モデル専用OS（あれば優先、無ければGeneric）</pre>
+
+      <h3>登録済みプリセット</h3>
+      <label>モデルで探す <input id="pm-search" placeholder="例: PAA-HIGH"></label>
+      <div id="preset-list">読み込み中…</div>
+
+      <h3>プリセットを登録 / 編集</h3>
+      <div>
+        <label>モデル <input id="pm-model" placeholder="PAA-X1"></label>
+        <label>機種名 <input id="pm-name" placeholder="ハイエンドスマホ"></label>
+        <label>メーカー <input id="pm-maker" value="Paa"></label>
+        <label>タイプ <select id="pm-type"><option value="phone">スマホ</option><option value="fold">折りたたみ</option><option value="tablet">タブレット</option><option value="watch">ウォッチ</option><option value="tv">TV</option><option value="desktop">デスクトップ</option></select></label>
+        <label>横(px) <input id="pm-width" type="number" value="412"></label>
+        <label>縦(px) <input id="pm-height" type="number" value="915"></label>
+        <label>DPI <input id="pm-dpi" type="number" value="420"></label>
+        <label>DPR <input id="pm-dpr" type="number" step="0.25" value="2.5"></label>
+        <label>リフレッシュ(Hz) <input id="pm-refresh" type="number" value="90"></label>
+        <label>角丸 <input id="pm-radius" type="number" value="44"></label>
+        <label>ベゼル <input id="pm-bezel" type="number" value="11"></label>
+        <label>カメラ <select id="pm-camera"><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="none">なし</option></select></label>
+        <label>カメラ位置 <select id="pm-camera-pos"><option value="left">左</option><option value="center" selected>中央</option><option value="right">右</option></select></label>
+        <label>カメラ大きさ(px) <input id="pm-camera-size" type="number" value="20"></label>
+        <label>上からの距離(px) <input id="pm-camera-offset" type="number" value="12"></label>
+        <label>横位置微調整(px) <input id="pm-camera-x" type="number" value="0"></label>
+        <label>セーフエリア上 <input id="pm-safe-top" type="number" value="0"></label>
+        <label>セーフエリア下 <input id="pm-safe-bottom" type="number" value="0"></label>
+        <label>CPU <input id="pm-cpu" value="Paa Silicon"></label>
+        <label>コア数 <input id="pm-cores" type="number" value="8"></label>
+        <label>クロック(GHz) <input id="pm-clock" type="number" step="0.1" value="3.0"></label>
+        <label>GPU <input id="pm-gpu" value="Paa GPU"></label>
+        <label>RAM(GB) <input id="pm-ram" type="number" value="8"></label>
+        <label>ストレージ(GB) <input id="pm-storage" type="number" value="128"></label>
+        <label>バッテリー(mAh) <input id="pm-battery" type="number" value="5000"></label>
+        <label>ネットワーク <input id="pm-network" value="5G / Wi-Fi 7"></label>
+      </div>
+      <p>
+        <button id="pm-add" type="button">プリセットを登録</button>
+        <button id="pm-export" type="button">PRESETS.jsonを書き出す</button>
+        <button id="pm-push" type="button">プリセットをGitHubへpush</button>
+      </p>
+
+      <h3>モデル別OS配信</h3>
+      <div>
+        <label>バージョンフォルダ <input id="pm-version-dir" value="PaaOS Glide 3.5"></label>
+        <label>配信先モデル（空欄=Generic） <input id="pm-os-model" placeholder="PAA-X1"></label>
+        <label>os.zip <input id="pm-os-file" type="file" accept=".zip"></label>
+      </div>
+      <p>
+        <button id="pm-os-upload" type="button">os.zipをアップロード</button>
+        <button id="pm-upinfo" type="button">UPINFO.jsonの配信設定を更新</button>
+      </p>
+      <p>トークンは「設定」カテゴリのGitHubトークンを共用します。</p>
+      <p id="pm-status"></p>
+    </section>
+        </section>
+        <section class="panel" data-panel="assets">
+            <div class="panel-head"><h2>システムアセット</h2><p>boot・shutdown・wallpaperなどのシステムファイルをリポジトリ直下へ配置します。</p></div>
+<div class="card">
         <h2>🖼️ システムアセット管理</h2>
         <p>リポジトリ直下に配置するシステムファイル（boot.*, shutdown.*, wallpaper.*）をアップロードします。</p>
         <div class="warning">
@@ -175,7 +302,29 @@
         <button id="uploadSystemAssetsBtn">📤 システムアセットをアップロード</button>
         <div id="systemAssetsStatus" class="status">準備完了</div>
     </div>
+        </section>
+        <section class="panel" data-panel="settings">
+            <div class="panel-head"><h2>設定</h2><p>全カテゴリ共通のGitHub接続設定です。トークンはこの1か所だけに入力します。</p></div>
+<div class="card">
+        <h2>設定</h2>
+        <form id="settings-form">
+            <label>GitHub トークン</label>
+            <input type="password" id="token" name="token" 
+                   placeholder="ghp_xxxx" 
+                   autocomplete="current-password">
 
+            <label>リポジトリ（owner/repo）</label>
+            <input type="text" id="repo" name="repo" 
+                   value="PaaPaaSeizin/paaosstore" readonly>
+
+            <label>ブランチ</label>
+            <input type="text" id="branch" name="branch" 
+                   value="main" readonly>
+        </form>
+    </div>
+        </section>
+        </main>
+    </div>
     <script>
         // ----- ユーティリティ：UTF-8 → Base64 正規変換 -----
         function utf8ToBase64(str) {
@@ -905,70 +1054,7 @@
                 uploadUpdateBtn.disabled = false;
             }
         });
-    </script>
-
-    <!-- モデル別プリセット管理（PaaEmu連携） -->
-    <section id="preset-manager" style="margin-top:40px;border-top:2px solid #ccc;padding-top:20px">
-      <h2>📱 モデル別プリセット管理</h2>
-      <p>管理者がプリセットを登録します。ユーザーはPaaEmuでプリセットを選ぶと、構成・スペック・サイズが決まり、OSが自動で割り振られます。アップデートはモデルごとに個別配信され、モデル該当なしはGenericが来ます。自動で選別されるので、ユーザーが手で選ぶ必要はありません。従来方式（UPINFO＋UP_*.zip）も残りますが、新方式のアプデは従来方式OSには来ません。</p>
-      <pre>PaaOS Glide 3.5/
-|- Generic/
-|  |- os.zip        ← 共通OS
-|- &lt;モデル名&gt;/
-   |- os.zip        ← モデル専用OS（あれば優先、無ければGeneric）</pre>
-
-      <h3>登録済みプリセット</h3>
-      <label>モデルで探す <input id="pm-search" placeholder="例: PAA-HIGH"></label>
-      <div id="preset-list">読み込み中…</div>
-
-      <h3>プリセットを登録 / 編集</h3>
-      <div>
-        <label>モデル <input id="pm-model" placeholder="PAA-X1"></label>
-        <label>機種名 <input id="pm-name" placeholder="ハイエンドスマホ"></label>
-        <label>メーカー <input id="pm-maker" value="Paa"></label>
-        <label>タイプ <select id="pm-type"><option value="phone">スマホ</option><option value="fold">折りたたみ</option><option value="tablet">タブレット</option><option value="watch">ウォッチ</option><option value="tv">TV</option><option value="desktop">デスクトップ</option></select></label>
-        <label>横(px) <input id="pm-width" type="number" value="412"></label>
-        <label>縦(px) <input id="pm-height" type="number" value="915"></label>
-        <label>DPI <input id="pm-dpi" type="number" value="420"></label>
-        <label>DPR <input id="pm-dpr" type="number" step="0.25" value="2.5"></label>
-        <label>リフレッシュ(Hz) <input id="pm-refresh" type="number" value="90"></label>
-        <label>角丸 <input id="pm-radius" type="number" value="44"></label>
-        <label>ベゼル <input id="pm-bezel" type="number" value="11"></label>
-        <label>カメラ <select id="pm-camera"><option value="punch">パンチホール</option><option value="teardrop">しずくノッチ</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="none">なし</option></select></label>
-        <label>カメラ位置 <select id="pm-camera-pos"><option value="left">左</option><option value="center" selected>中央</option><option value="right">右</option></select></label>
-        <label>カメラ大きさ(px) <input id="pm-camera-size" type="number" value="20"></label>
-        <label>上からの距離(px) <input id="pm-camera-offset" type="number" value="12"></label>
-        <label>横位置微調整(px) <input id="pm-camera-x" type="number" value="0"></label>
-        <label>セーフエリア上 <input id="pm-safe-top" type="number" value="0"></label>
-        <label>セーフエリア下 <input id="pm-safe-bottom" type="number" value="0"></label>
-        <label>CPU <input id="pm-cpu" value="Paa Silicon"></label>
-        <label>コア数 <input id="pm-cores" type="number" value="8"></label>
-        <label>クロック(GHz) <input id="pm-clock" type="number" step="0.1" value="3.0"></label>
-        <label>GPU <input id="pm-gpu" value="Paa GPU"></label>
-        <label>RAM(GB) <input id="pm-ram" type="number" value="8"></label>
-        <label>ストレージ(GB) <input id="pm-storage" type="number" value="128"></label>
-        <label>バッテリー(mAh) <input id="pm-battery" type="number" value="5000"></label>
-        <label>ネットワーク <input id="pm-network" value="5G / Wi-Fi 7"></label>
-      </div>
-      <p>
-        <button id="pm-add" type="button">プリセットを登録</button>
-        <button id="pm-export" type="button">PRESETS.jsonを書き出す</button>
-        <button id="pm-push" type="button">プリセットをGitHubへpush</button>
-      </p>
-
-      <h3>モデル別OS配信</h3>
-      <div>
-        <label>バージョンフォルダ <input id="pm-version-dir" value="PaaOS Glide 3.5"></label>
-        <label>配信先モデル（空欄=Generic） <input id="pm-os-model" placeholder="PAA-X1"></label>
-        <label>os.zip <input id="pm-os-file" type="file" accept=".zip"></label>
-      </div>
-      <p>
-        <button id="pm-os-upload" type="button">os.zipをアップロード</button>
-        <button id="pm-upinfo" type="button">UPINFO.jsonの配信設定を更新</button>
-      </p>
-      <p>トークンは上の「設定」のGitHubトークンを共用します。</p>
-      <p id="pm-status"></p>
-    </section>
+        </script>
     <script>
     (function(){
       var presets=[], editingModel=null, shaCache={}, $=function(id){return document.getElementById(id);};
@@ -1090,6 +1176,160 @@
         }).then(function(){status('UPINFO.jsonを更新しました');})
           .catch(function(e){status('UPINFO更新失敗: '+e.message);});
       };
+    })();
+        </script>
+
+    <script>
+    (function(){
+      // ===== カテゴリ切替 =====
+      var cats=['home','paaemu','apps','update','presets','assets','settings'];
+      function showCat(cat){
+        if(cats.indexOf(cat)<0) cat='home';
+        document.querySelectorAll('.cat-nav button[data-cat]').forEach(function(b){
+          var on=b.getAttribute('data-cat')===cat;
+          b.classList.toggle('active',on);
+          b.setAttribute('aria-selected',on?'true':'false');
+          if(on && window.innerWidth<=760) b.scrollIntoView({block:'nearest',inline:'center'});
+        });
+        document.querySelectorAll('.panel[data-panel]').forEach(function(p){
+          p.classList.toggle('active',p.getAttribute('data-panel')===cat);
+        });
+        if(location.hash!=='#'+cat) history.replaceState(null,'','#'+cat);
+        window.scrollTo(0,0);
+      }
+      document.querySelectorAll('.cat-nav button[data-cat]').forEach(function(b){
+        b.addEventListener('click',function(){ showCat(b.getAttribute('data-cat')); });
+      });
+      document.querySelectorAll('[data-goto]').forEach(function(b){
+        b.addEventListener('click',function(){ showCat(b.getAttribute('data-goto')); });
+      });
+      window.addEventListener('hashchange',function(){ showCat(location.hash.slice(1)); });
+      showCat(location.hash.slice(1)||'home');
+
+      // ===== PaaEmu配信 =====
+      var $=function(id){return document.getElementById(id);};
+      function cfg(){
+        var repo=($('repo').value||'').trim();
+        var parts=repo.split('/');
+        return { token:($('token').value||'').trim(), repo:repo,
+                 owner:parts[0]||'', name:parts[1]||'',
+                 branch:($('branch').value||'main').trim()||'main' };
+      }
+      function emuUrl(){
+        var c=cfg();
+        return 'https://'+c.owner.toLowerCase()+'.github.io/'+c.name+'/PaaEmu.html';
+      }
+      function headers(c){
+        var h={'Accept':'application/vnd.github+json'};
+        if(c.token) h['Authorization']='Bearer '+c.token;
+        return h;
+      }
+      function fmtSize(n){
+        if(n==null) return '不明';
+        if(n<1024) return n+' B';
+        if(n<1024*1024) return (n/1024).toFixed(1)+' KB';
+        return (n/1024/1024).toFixed(2)+' MB';
+      }
+      function setStatus(el,msg,kind){
+        el.textContent=msg;
+        el.className='status'+(kind?' '+kind:'');
+      }
+      async function fetchEmuMeta(c){
+        var url='https://api.github.com/repos/'+c.owner+'/'+c.name+'/contents/PaaEmu.html?ref='+encodeURIComponent(c.branch)+'&t='+Date.now();
+        var res=await fetch(url,{headers:headers(c)});
+        if(res.status===404) return null;
+        if(!res.ok) throw new Error('GitHub APIエラー（'+res.status+'）');
+        return await res.json();
+      }
+      async function fetchEmuUpdated(c){
+        try{
+          var url='https://api.github.com/repos/'+c.owner+'/'+c.name+'/commits?path=PaaEmu.html&sha='+encodeURIComponent(c.branch)+'&per_page=1';
+          var res=await fetch(url,{headers:headers(c)});
+          if(!res.ok) return null;
+          var list=await res.json();
+          if(list && list[0] && list[0].commit && list[0].commit.committer) return list[0].commit.committer.date;
+        }catch(e){}
+        return null;
+      }
+      async function refreshEmu(){
+        var c=cfg();
+        $('emuUrl').value=emuUrl();
+        try{
+          var meta=await fetchEmuMeta(c);
+          if(!meta){
+            setStatus($('emuCurrent'),'PaaEmu.htmlはまだ配信されていません。下のアップロードから配信してください。','error');
+            return {exists:false};
+          }
+          var updated=await fetchEmuUpdated(c);
+          var msg='配信中：PaaEmu.html（'+fmtSize(meta.size)+'）';
+          if(updated) msg+='／最終更新 '+new Date(updated).toLocaleString('ja-JP');
+          setStatus($('emuCurrent'),msg,'success');
+          return {exists:true,size:meta.size,updated:updated};
+        }catch(e){
+          setStatus($('emuCurrent'),'配信状態を確認できませんでした：'+e.message,'error');
+          return {exists:false,error:e.message};
+        }
+      }
+      async function refreshHome(){
+        var c=cfg();
+        var emu=await refreshEmu();
+        var lines=[];
+        lines.push(c.token?'GitHubトークン：設定済み':'GitHubトークン：未設定（「設定」カテゴリで入力してください）');
+        lines.push('配信先：'+c.repo+'（'+c.branch+'）');
+        lines.push(emu.exists?('PaaEmu：配信中（'+fmtSize(emu.size)+'）'):'PaaEmu：未配信');
+        setStatus($('homeStatus'),lines.join('　／　'),(c.token&&emu.exists)?'success':'');
+      }
+      $('emuCheckBtn').addEventListener('click',function(){ refreshHome(); });
+      $('emuCopyBtn').addEventListener('click',async function(){
+        var url=$('emuUrl').value;
+        try{ await navigator.clipboard.writeText(url); setStatus($('emuStatus'),'配信URLをコピーしました：'+url,'success'); }
+        catch(e){ $('emuUrl').select(); document.execCommand('copy'); setStatus($('emuStatus'),'配信URLをコピーしました：'+url,'success'); }
+      });
+      function fileToBase64(file){
+        return file.arrayBuffer().then(function(buf){
+          var bytes=new Uint8Array(buf), bin='', chunk=0x8000;
+          for(var i=0;i<bytes.length;i+=chunk){
+            bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+chunk));
+          }
+          return btoa(bin);
+        });
+      }
+      $('emuUploadBtn').addEventListener('click',async function(){
+        var c=cfg(), file=$('emuFile').files[0];
+        var bar=$('emuProgressBar'), fill=$('emuProgressFill'), btn=$('emuUploadBtn');
+        if(!c.token){ setStatus($('emuStatus'),'GitHubトークンが未設定です。「設定」カテゴリで入力してください。','error'); return; }
+        if(!file){ setStatus($('emuStatus'),'アップロードするHTMLファイルを選んでください。','error'); return; }
+        if(!confirm('「'+file.name+'」（'+fmtSize(file.size)+'）を PaaEmu.html として配信します。\n現在配信中のPaaEmu.htmlは上書きされます。よろしいですか？')) return;
+        btn.disabled=true; bar.style.display='block'; fill.style.width='15%';
+        try{
+          setStatus($('emuStatus'),'現在のPaaEmu.htmlを確認しています…');
+          var meta=await fetchEmuMeta(c);
+          fill.style.width='35%';
+          setStatus($('emuStatus'),'ファイルを読み込んでいます…');
+          var content=await fileToBase64(file);
+          fill.style.width='60%';
+          setStatus($('emuStatus'),'GitHubへアップロードしています…');
+          var body={message:'PaaEmu.htmlを更新（管理画面から配信）',content:content,branch:c.branch};
+          if(meta && meta.sha) body.sha=meta.sha;
+          var res=await fetch('https://api.github.com/repos/'+c.owner+'/'+c.name+'/contents/PaaEmu.html',{
+            method:'PUT',
+            headers:Object.assign({'Content-Type':'application/json'},headers(c)),
+            body:JSON.stringify(body)
+          });
+          var data=await res.json().catch(function(){return {};});
+          if(!res.ok) throw new Error((data && data.message)?data.message:('GitHub APIエラー（'+res.status+'）'));
+          fill.style.width='100%';
+          setStatus($('emuStatus'),'アップロード完了。配信URL：'+emuUrl()+'（反映まで少し時間がかかる場合があります）','success');
+          await refreshHome();
+        }catch(e){
+          setStatus($('emuStatus'),'アップロードに失敗しました：'+e.message,'error');
+        }finally{
+          btn.disabled=false;
+          setTimeout(function(){ bar.style.display='none'; fill.style.width='0%'; },600);
+        }
+      });
+      document.addEventListener('DOMContentLoaded',refreshHome);
+      if(document.readyState!=='loading') refreshHome();
     })();
     </script>
 </body>
