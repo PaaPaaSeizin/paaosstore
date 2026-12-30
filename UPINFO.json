@@ -32,6 +32,19 @@
         ],
         "modelPattern": "Paa Watch OS 1.5/{model}/os.zip",
         "generic": "Paa Watch OS 1.5/Generic/os.zip"
+      },
+      {
+        "models": [
+          "PAA-V-100"
+        ],
+        "name": "Paa TV OS",
+        "version": "1.0.11",
+        "versionDir": "Paa TV OS 1.0",
+        "types": [
+          "tv"
+        ],
+        "modelPattern": "Paa TV OS 1.0/{model}/os.zip",
+        "generic": "Paa TV OS 1.0/Generic/os.zip"
       }
     ],
     "fallback": "generic",
