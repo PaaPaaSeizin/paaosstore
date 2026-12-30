@@ -84,34 +84,6 @@
     }
   },
   {
-    "model": "PAA-HIGHTABLET",
-    "name": "ハイエンドタブレット",
-    "maker": "Paa",
-    "type": "tablet",
-    "width": 820,
-    "height": 1180,
-    "dpr": 2,
-    "dpi": 264,
-    "refreshRate": 120,
-    "radius": 30,
-    "bezel": 12,
-    "camera": "none",
-    "cpu": "Paa Silicon X1",
-    "cores": 10,
-    "clock": 3.4,
-    "gpu": "Paa GPU X",
-    "ramGB": 16,
-    "storageGB": 512,
-    "batteryMah": 10000,
-    "network": "5G / Wi-Fi 7",
-    "safe": {
-      "top": 0,
-      "right": 0,
-      "bottom": 0,
-      "left": 0
-    }
-  },
-  {
     "model": "PAA-W-100",
     "name": "PaaWatch 1",
     "maker": "Paa",
