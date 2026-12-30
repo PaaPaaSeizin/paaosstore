@@ -28,34 +28,6 @@
     }
   },
   {
-    "model": "PAA-MIDPHONE",
-    "name": "ミドルスマホ",
-    "maker": "Paa",
-    "type": "phone",
-    "width": 412,
-    "height": 915,
-    "dpr": 2.5,
-    "dpi": 420,
-    "refreshRate": 90,
-    "radius": 44,
-    "bezel": 11,
-    "camera": "punch",
-    "cpu": "Paa Silicon M1",
-    "cores": 8,
-    "clock": 2.6,
-    "gpu": "Paa GPU M",
-    "ramGB": 8,
-    "storageGB": 128,
-    "batteryMah": 5000,
-    "network": "5G / Wi-Fi 6",
-    "safe": {
-      "top": 0,
-      "right": 0,
-      "bottom": 0,
-      "left": 0
-    }
-  },
-  {
     "model": "PAA-HIGHPHONE",
     "name": "ハイエンドスマホ",
     "maker": "Paa",
