@@ -7,10 +7,16 @@
     "versions": [
       {
         "name": "PaaOS Glide",
-        "version": "3.5",
+        "version": "PG.3.5.02.R",
         "versionDir": "PaaOS Glide 3.5",
-        "types": ["phone", "fold", "tablet"],
-        "models": ["PAA-P-190", "PAA-P-F90"],
+        "types": [
+          "phone"
+        ],
+        "models": [
+          "PAA-P-190",
+          "PAA-P-F90",
+          "PAA-P-110"
+        ],
         "modelPattern": "PaaOS Glide 3.5/{model}/os.zip",
         "generic": "PaaOS Glide 3.5/Generic/os.zip"
       },
@@ -18,8 +24,12 @@
         "name": "Paa Watch OS",
         "version": "1.5",
         "versionDir": "Paa Watch OS 1.5",
-        "types": ["watch"],
-        "models": ["PAA-W-100"],
+        "types": [
+          "watch"
+        ],
+        "models": [
+          "PAA-W-100"
+        ],
         "modelPattern": "Paa Watch OS 1.5/{model}/os.zip",
         "generic": "Paa Watch OS 1.5/Generic/os.zip"
       }
