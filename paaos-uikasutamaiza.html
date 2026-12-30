@@ -1,0 +1,1668 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>PaaOS UIカスタマイザー</title>
+<style>
+:root{
+  --bg:#0b0e14; --panel:#121722; --panel2:#171e2e; --line:#232c42;
+  --text:#e8edf7; --sub:#93a1bd; --accent:#3b82f6; --accent2:#60a5fa;
+  --ok:#34d399; --warn:#fbbf24; --err:#f87171; --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP","Segoe UI",sans-serif;
+  font-size:14px; line-height:1.5;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+}
+button,select,input{font:inherit;color:inherit}
+button{min-height:36px;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+
+/* ===== toolbar ===== */
+.toolbar{
+  position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  padding:10px 14px;background:rgba(11,14,20,.92);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.toolbar .ttl{font-weight:700;font-size:15px;margin-right:4px;white-space:nowrap}
+.toolbar .ttl span{color:var(--accent2)}
+.toolbar .sp{flex:1}
+.btn{
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+  padding:6px 14px;font-size:13px;font-weight:600;white-space:nowrap;
+}
+.btn:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#2f6fd6}
+.btn.icon{padding:6px 10px}
+select.inp,input.inp{
+  background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+  padding:6px 10px;font-size:13px;min-height:36px;
+}
+
+/* ===== layout ===== */
+.layout{display:grid;grid-template-columns:400px 1fr;gap:0;align-items:start}
+.controls{padding:12px;border-right:1px solid var(--line);min-width:0}
+.stage-wrap{padding:14px;min-width:0;position:sticky;top:57px}
+@media(max-width:900px){
+  .layout{grid-template-columns:1fr}
+  .stage-wrap{position:static;order:-1;padding:10px}
+  .controls{border-right:none;border-top:1px solid var(--line)}
+}
+
+/* ===== accordion groups ===== */
+.group{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:10px;overflow:hidden}
+.group>summary{
+  list-style:none;cursor:pointer;padding:12px 14px;font-weight:700;font-size:14px;
+  display:flex;align-items:center;gap:8px;min-height:44px;user-select:none;
+}
+.group>summary::-webkit-details-marker{display:none}
+.group>summary .chev{color:var(--sub);transition:transform .2s;font-size:11px}
+.group[open]>summary .chev{transform:rotate(90deg)}
+.group>summary .badge{
+  background:var(--accent);color:#fff;border-radius:99px;font-size:11px;
+  padding:1px 8px;font-weight:700;display:none;
+}
+.group>summary .badge.on{display:inline-block}
+.group>summary .warnmark{color:var(--warn);display:none}
+.group>summary .warnmark.on{display:inline}
+.group>summary .greset{
+  margin-left:auto;background:none;border:1px solid var(--line);border-radius:8px;
+  font-size:11px;padding:2px 10px;min-height:32px;color:var(--sub);font-weight:600;
+}
+.group>summary .greset:hover{color:var(--text);border-color:var(--accent)}
+.gbody{padding:2px 14px 14px}
+.gnote{color:var(--sub);font-size:12px;margin:4px 0 10px}
+
+/* ===== param rows ===== */
+.prow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:7px 0;border-top:1px solid rgba(35,44,66,.55);align-items:center}
+.prow:first-child{border-top:none}
+.prow .plabel{font-size:13px;display:flex;align-items:center;gap:6px;min-height:24px}
+.prow .dot{width:7px;height:7px;border-radius:50%;background:var(--accent2);display:none;flex:none}
+.prow.changed .dot{display:block}
+.prow.changed .plabel{color:#fff;font-weight:600}
+.prow .pctl{display:flex;align-items:center;gap:6px}
+.prow input[type=range]{width:130px;accent-color:var(--accent);height:32px;margin:0}
+.prow input[type=number]{
+  width:68px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+  padding:4px 6px;font-size:13px;text-align:right;min-height:32px;
+  -moz-appearance:textfield;appearance:textfield;
+}
+.prow input[type=number]::-webkit-inner-spin-button{opacity:.4}
+.prow .unit{color:var(--sub);font-size:11px;width:22px}
+.prow .preset-btn{
+  background:none;border:none;color:var(--sub);font-size:15px;padding:4px 6px;
+  min-height:32px;min-width:32px;border-radius:8px;opacity:.28;
+}
+.prow.changed .preset-btn{opacity:1;color:var(--accent2)}
+.prow .preset-btn:hover{color:var(--text);background:var(--panel2)}
+.prow select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 8px;min-height:32px;font-size:13px}
+/* toggle */
+.tgl{position:relative;width:48px;height:32px;flex:none;display:inline-block}
+.tgl input{position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2;appearance:none;-webkit-appearance:none;background:transparent;border:none;border-radius:99px}
+.tgl .track{position:absolute;inset:4px 0;background:#2a3550;border-radius:99px;transition:background .2s}
+.tgl .track::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#cbd5e1;transition:transform .2s,background .2s}
+.tgl input:checked+.track{background:var(--accent)}
+.tgl input:checked+.track::after{transform:translateX(24px);background:#fff}
+.tgl input:focus-visible+.track{outline:2px solid var(--accent2);outline-offset:2px}
+
+/* ===== device / file fields ===== */
+.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.frow label{font-size:12px;color:var(--sub);display:flex;flex-direction:column;gap:3px}
+.frow input[type=number]{width:78px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 7px;min-height:36px;font-size:13px}
+.frow select{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 7px;min-height:36px;font-size:13px}
+.dropzone{
+  border:1.5px dashed var(--line);border-radius:12px;padding:16px;text-align:center;
+  color:var(--sub);font-size:13px;cursor:pointer;transition:border-color .15s,background .15s;
+}
+.dropzone:hover,.dropzone.over{border-color:var(--accent);background:rgba(59,130,246,.08);color:var(--text)}
+.dropzone b{color:var(--accent2)}
+.fileinfo{font-size:12px;color:var(--sub);margin-top:8px;word-break:break-all}
+.compat{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700;margin-top:6px}
+.compat.ok{background:rgba(52,211,153,.15);color:var(--ok)}
+.compat.ng{background:rgba(251,191,36,.15);color:var(--warn)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{
+  background:var(--panel2);border:1px solid var(--line);border-radius:99px;
+  padding:5px 13px;font-size:12.5px;font-weight:600;min-height:36px;
+}
+.seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.checkline{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13px;cursor:pointer;min-height:40px}
+.checkline .tgl{margin-left:auto}
+
+/* ===== preview stage ===== */
+.stage-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.stage-bar .devname{font-weight:700;font-size:14px}
+.stage-bar .devspec{color:var(--sub);font-size:12px}
+.banner{
+  display:none;align-items:center;gap:10px;flex-wrap:wrap;
+  background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.45);
+  color:#fde68a;border-radius:12px;padding:9px 14px;font-size:13px;margin-bottom:10px;
+}
+.banner.on{display:flex}
+.banner button{background:var(--warn);border:none;color:#1c1403;font-weight:700;border-radius:8px;padding:5px 14px;min-height:36px}
+.stage{
+  background:
+    radial-gradient(600px 400px at 50% 0%,rgba(59,130,246,.14),transparent 70%),
+    #0d1119;
+  border:1px solid var(--line);border-radius:18px;
+  min-height:420px;display:flex;align-items:flex-start;justify-content:center;
+  padding:22px 12px;overflow:auto;
+}
+.stage.over{border-color:var(--accent)}
+.scaler{flex:none;position:relative}
+.frame{
+  background:#05070a;border:1px solid #2b3448;
+  box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.04);
+  position:absolute;top:0;left:0;transform-origin:top left;
+}
+.screen{position:relative;overflow:hidden;background:#000}
+.screen iframe{position:absolute;inset:0;border:0;display:block;background:#000}
+.screen .empty{
+  position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;
+  align-items:center;justify-content:center;text-align:center;padding:24px;
+  color:var(--sub);font-size:13px;
+  background:linear-gradient(160deg,#16233f,#0b1220 60%,#101a30);
+}
+.screen .empty b{color:var(--text);font-size:15px}
+.camera{position:absolute;background:#000;z-index:5;pointer-events:none;
+  box-shadow:inset 0 0 3px 1px rgba(255,255,255,.08),0 0 0 1px rgba(255,255,255,.05)}
+.camera::after{content:"";position:absolute;inset:32%;border-radius:50%;
+  background:radial-gradient(circle at 38% 38%,#2c4a7c,#0a1424 70%)}
+.guides{position:absolute;inset:0;z-index:6;pointer-events:none;display:none}
+.guides.on{display:block}
+.guides .g-center{position:absolute;top:0;bottom:0;left:50%;width:1px;background:rgba(96,165,250,.65)}
+.guides .g-status{position:absolute;left:0;right:0;top:0;border-bottom:1px dashed rgba(52,211,153,.8);background:rgba(52,211,153,.07)}
+.guides .g-avoid{position:absolute;border:1.5px dashed rgba(248,113,113,.9);border-radius:10px;background:rgba(248,113,113,.08)}
+.selinfo{margin-top:10px;font-size:12.5px;color:var(--sub);min-height:20px}
+.selinfo b{color:var(--accent2)}
+pre.cssout{
+  background:#0a0e16;border:1px solid var(--line);border-radius:10px;padding:10px;
+  font-size:11px;line-height:1.55;max-height:220px;overflow:auto;white-space:pre-wrap;
+  word-break:break-all;color:#a5c4f5;margin:8px 0 0;
+}
+.toast{
+  position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  transform:translateX(-50%) translateY(16px);background:#1c2740;color:var(--text);
+  border:1px solid var(--accent);border-radius:12px;padding:10px 18px;font-size:13px;
+  opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:99;
+  max-width:92vw;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.5);
+}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(max-width:560px){
+  .prow input[type=range]{width:96px}
+  .toolbar .ttl{width:100%}
+  .stage{min-height:340px;padding:14px 6px}
+}
+</style>
+</head>
+<body>
+
+<header class="toolbar">
+  <div class="ttl">PaaOS <span>UIカスタマイザー</span></div>
+  <button class="btn" id="tb-load" type="button">OS HTMLを読込</button>
+  <button class="btn" id="tb-auto" type="button">カメラを避けて自動最適化</button>
+  <div class="sp"></div>
+  <button class="btn icon" id="tb-undo" type="button" title="元に戻す (Ctrl+Z)" aria-label="元に戻す">↩</button>
+  <button class="btn icon" id="tb-redo" type="button" title="やり直す (Ctrl+Y)" aria-label="やり直す">↪</button>
+  <button class="btn primary" id="tb-export" type="button" disabled>最適化OS HTMLを出力</button>
+</header>
+
+<div class="layout">
+  <div class="controls" id="controls"></div>
+
+  <div class="stage-wrap">
+    <div class="stage-bar">
+      <span class="devname" id="dev-name">—</span>
+      <span class="devspec" id="dev-spec"></span>
+      <div class="sp" style="flex:1"></div>
+      <label style="font-size:12px;color:var(--sub)">表示倍率
+        <select class="inp" id="zoom-sel">
+          <option value="fit" selected>フィット</option>
+          <option value="0.5">50%</option>
+          <option value="0.75">75%</option>
+          <option value="1">100%</option>
+        </select>
+      </label>
+      <button class="btn" id="btn-rotate" type="button">回転</button>
+    </div>
+    <div class="banner" id="collision-banner" role="alert">
+      <span id="collision-text">カメラとステータスバーが重なっています</span>
+      <button id="btn-autofix" type="button">自動で避ける</button>
+    </div>
+    <div class="stage" id="stage">
+      <div class="scaler" id="scaler">
+        <div class="frame" id="frame">
+          <div class="screen" id="screen">
+            <div class="empty" id="empty-state">
+              <b>PaaOS HTMLを読み込んでください</b>
+              <span>ファイルを選ぶか、この画面へドラッグ＆ドロップ。<br>機種プリセットの実寸・カメラ位置でそのまま起動します。</span>
+              <button class="btn primary" id="empty-load" type="button">ファイルを選ぶ</button>
+            </div>
+            <div class="camera" id="camera" style="display:none"></div>
+            <div class="guides" id="guides">
+              <div class="g-center"></div>
+              <div class="g-status" id="g-status"></div>
+              <div class="g-avoid" id="g-avoid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="selinfo" id="selinfo">「プレビューで選択」をONにすると、実OSのパーツをクリックしてドラッグ移動・Alt+ドラッグ／ホイールでサイズ変更できます。</div>
+  </div>
+</div>
+
+<input type="file" id="file-os" accept=".html,.htm,text/html" hidden>
+<input type="file" id="file-config" accept=".json,application/json" hidden>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+'use strict';
+/* ================================================================
+   PaaOS UIカスタマイザー
+   - OS HTMLを読み込み、機種プリセット実寸でiframe起動して調整
+   - 調整は「差分CSS」として出力HTMLへ埋め込む（未変更項目は出さない）
+   ================================================================ */
+var CUSTOMIZER_VERSION = '1.0.0';
+var PRESETS_URL = 'https://raw.githubusercontent.com/PaaPaaSeizin/paaosstore/main/presets/PRESETS.json';
+var FALLBACK_PRESETS = [
+  {model:'PAA-ENTRYPHONE',name:'エントリースマホ',maker:'Paa',type:'phone',width:360,height:800,dpr:2,dpi:320,radius:36,bezel:13,camera:'teardrop',safe:{top:0,right:0,bottom:0,left:0}},
+  {model:'PAA-MIDPHONE',name:'ミドルスマホ',maker:'Paa',type:'phone',width:412,height:915,dpr:2.5,dpi:420,radius:44,bezel:11,camera:'punch',safe:{top:0,right:0,bottom:0,left:0}},
+  {model:'PAA-P-190',name:'PaaPhone 1 Ultra',maker:'Paa',type:'phone',width:412,height:951,dpr:3,dpi:420,radius:44,bezel:7,camera:'punch',cameraPos:'left',cameraSize:20,cameraOffset:18,cameraX:-14,safe:{top:0,right:0,bottom:0,left:0}},
+  {model:'PAA-HIGHTABLET',name:'ハイエンドタブレット',maker:'Paa',type:'tablet',width:820,height:1180,dpr:2,dpi:264,radius:30,bezel:12,camera:'none',safe:{top:0,right:0,bottom:0,left:0}},
+  {model:'PAA-FOLD',name:'折りたたみ',maker:'Paa',type:'fold',width:768,height:882,dpr:2.5,dpi:420,radius:28,bezel:10,thickness:18,hingeGap:6,camera:'punch',cameraPos:'center',cameraSize:20,cameraOffset:12,cameraX:0,safe:{top:0,right:0,bottom:0,left:0},
+   foldDisplays:{main:{width:768,height:882,dpi:420,refreshRate:120,radius:28,bezel:10,camera:'punch',cameraPos:'center',cameraSize:20,cameraOffset:12,cameraX:0},
+                 sub:{width:384,height:882,dpi:420,refreshRate:120,radius:36,bezel:10,camera:'punch',cameraPos:'center',cameraSize:16,cameraOffset:12,cameraX:0}}},
+  {model:'PAA-W-100',name:'PaaWatch 1',maker:'Paa',type:'watch',width:198,height:242,dpr:2.5,dpi:320,radius:58,bezel:11,camera:'none',cameraPos:'center',cameraSize:20,cameraOffset:12,cameraX:0,safe:{top:0,right:0,bottom:0,left:0}}
+];
+/* ---------- 調整パラメータ定義（既定値は実OSの実測値） ---------- */
+/* type: num(スライダー+数値) / bool / select */
+function P(id,label,def,min,max,step,unit){return{id:id,label:label,def:def,min:min,max:max,step:step||1,unit:(unit===undefined?'px':unit),type:'num'};}
+function B(id,label,def){return{id:id,label:label,def:def,type:'bool'};}
+function S(id,label,def,options){return{id:id,label:label,def:def,options:options,type:'select'};}
+
+var GROUPS = [
+ {id:'status',name:'ステータスバー',open:true,note:'カメラ位置に合わせて細かく逃がせます。「中央確保幅」は左右グループを中央のカメラ手前で止めます。',params:[
+  P('sbH','高さ',44,24,90), P('sbTop','上オフセット',0,-10,60),
+  P('sbPadL','左余白',20,0,160), P('sbPadR','右余白',20,0,160),
+  P('sbFont','文字サイズ',13,9,22,.5), P('sbWeight','太さ',600,300,800,100,''),
+  P('sbLS','字間',0,-1,4,.1), P('sbClockSize','時計サイズ',13,9,26,.5),
+  P('sbLeftX','左グループ X',0,-60,120), P('sbLeftY','左グループ Y',0,-30,40),
+  P('sbRightX','右グループ X',0,-120,60), P('sbRightY','右グループ Y',0,-30,40),
+  P('sbRightGap','右グループ間隔',8,0,32),
+  P('sbCenterReserve','中央確保幅（カメラ回避）',0,0,320),
+  P('sbMarginX','左右マージン（ピル化）',0,0,80), P('sbRadius','角丸',0,0,40),
+  P('sbBgAlpha','背景の濃さ',0,0,.95,.01,''), P('sbBlur','背景ぼかし',0,0,40),
+  P('playTop','再生中表示 上位置',9,0,90), P('playLeftPct','再生中表示 横位置',50,5,95,1,'%'),
+  P('playH','再生中表示 高さ',24,16,48),
+  B('sbClockShow','時計を表示',true), B('sbRightShow','右グループを表示',true)
+ ]},
+ {id:'quick',name:'クイックパネル',open:true,note:'上からスライドするパネル。内容上余白でカメラ・ステータスバーとの干渉を逃がせます。',params:[
+  P('qpInset','左右インセット',0,0,80), P('qpTopOffset','上オフセット',0,-40,80),
+  P('qpContentTop','内容上余白',44,0,160),
+  P('qpPadX','左右padding',20,0,80), P('qpPadBottom','下padding',20,0,80),
+  P('qpRadius','下角丸',28,0,60),
+  P('qpBgAlpha','背景の濃さ',.96,0,1,.01,''), P('qpBlur','背景ぼかし',20,0,50),
+  P('qpMaxH','最大高さ',82,30,100,1,'%'),
+  S('qpCols','列数','auto',[['auto','自動'],['2','2列'],['3','3列'],['4','4列'],['5','5列'],['6','6列']]),
+  P('qpGapX','グリッド間隔 X',4,0,40), P('qpGapY','グリッド間隔 Y',22,0,60),
+  P('qpGridMaxW','グリッド最大幅',560,240,1100,10),
+  P('qpTile','タイルアイコンサイズ',58,36,96), P('qpTileRadius','タイル角丸',50,0,50,1,'%'),
+  P('qpTileFont','タイル文字（グリフ）',25,14,44),
+  P('qpLabel','ラベルサイズ',11,8,18,.5), P('qpLabelGap','ラベル間隔',6,0,24),
+  B('qpLabelShow','ラベルを表示',true),
+  P('qpQcPad','明るさ・音量行 padding',12,0,32), P('qpQcRadius','明るさ・音量行 角丸',999,0,999,1),
+  P('qpQcFont','明るさ・音量行 文字',13,9,20,.5),
+  P('qpHead','見出しサイズ',15,10,28,.5),
+  P('qpHandleW','ハンドル幅',44,20,140), P('qpHandleH','ハンドル高さ',5,2,14),
+  P('qpHandleMt','ハンドル上余白',16,0,60)
+ ]},
+ {id:'icons',name:'デスクトップアイコン',params:[
+  P('icBox','アイコン箱サイズ',60,36,96), P('icGlyph','グリフサイズ',30,16,56),
+  P('icRadius','角丸',16,0,32),
+  P('icCellW','セル幅',80,52,140), P('icCellH','セル高さ',95,60,170),
+  P('icLabel','ラベルサイズ',10,7,18,.5), P('icLabelGap','ラベル間隔',6,0,24),
+  P('icGridX','グリッド Xオフセット',0,-60,60), P('icGridY','グリッド Yオフセット',0,-60,120),
+  B('icLabelShow','ラベルを表示',true)
+ ]},
+ {id:'dock',name:'Dock',params:[
+  P('dockW','幅（最大）',440,220,900,2), P('dockMargin','左右最小余白',16,0,80),
+  P('dockH','高さ',76,48,130), P('dockBottom','下位置',20,0,90),
+  P('dockX','Xオフセット',0,-120,120), P('dockRadius','角丸',28,0,48),
+  P('dockPadX','横padding',10,0,48), P('dockGap','アイテム間隔（0=自動）',0,0,40),
+  P('dockItem','アイテムサイズ',52,32,84), P('dockItemRadius','アイテム角丸',14,0,32),
+  P('dockItemFont','アイテム文字',26,14,48),
+  P('dockBgAlpha','背景の濃さ',.2,0,.95,.01,''), P('dockBlur','背景ぼかし',25,0,50),
+  P('dockBtnBottom','編集/一覧ボタン 下位置',105,40,220),
+  P('dockBtnFont','編集/一覧ボタン 文字',12,9,20,.5),
+  P('dockBtnSide','編集/一覧ボタン 左右位置',25,0,90),
+  B('dockShow','Dockを表示',true)
+ ]},
+ {id:'notif',name:'通知パネル',params:[
+  P('npContentTop','内容上余白',44,0,160), P('npPadX','左右padding',20,0,80),
+  P('npMaxH','最大高さ',82,25,100,1,'%')
+ ]},
+ {id:'switcher',name:'アプリスイッチャー',params:[
+  P('swCardMaxW','カード最大幅',340,180,700,2), P('swCardWpct','カード幅',78,40,100,1,'%'),
+  P('swCardHpx','カード高さ（最大）',560,240,1100,2), P('swCardHpct','カード高さ',70,30,100,1,'%'),
+  P('swRadius','カード角丸',32,0,60), P('swOverlap','カード重なり',40,-20,140),
+  P('swPadTop','容器padding 上',24,0,200), P('swPadBottom','容器padding 下',24,0,200),
+  P('swPadSidePct','容器padding 左右',6,0,30,1,'%'),
+  P('swBgAlpha','背景の濃さ',.6,0,1,.01,''), P('swBlur','背景ぼかし',20,0,50),
+  P('swActionsBottom','アクションボタン 下位置',68,0,200)
+ ]},
+ {id:'homebar',name:'ホームバー',params:[
+  P('hbW','幅',140,60,320,2), P('hbH','高さ',5,2,14),
+  P('hbY','Yオフセット',0,-40,30), P('hbRadius','角丸',10,0,20),
+  P('hbOpacity','不透明度',1,0,1,.05,''),
+  B('hbShow','ホームバーを表示',true)
+ ]},
+ {id:'lock',name:'ロック画面',params:[
+  P('lkClockSize','時計サイズ',72,32,140), P('lkClockX','時計 X',0,-120,120),
+  P('lkClockY','時計 Y',0,-120,160),
+  P('lkSliderW','スライダー幅',280,160,520,2), P('lkSliderH','スライダー高さ',60,36,110),
+  P('lkSliderY','スライダー Yオフセット',0,-160,120), P('lkSliderRadius','スライダー角丸',30,0,60),
+  P('lkHandle','ハンドルサイズ',50,28,90), P('lkTrackFont','トラック文字',14,9,24,.5),
+  P('lkPadTop','padding 上',84,0,260), P('lkPadBottom','padding 下',56,0,260),
+  P('lkPadSide','padding 左右',20,0,100)
+ ]},
+ {id:'window',name:'ウィンドウ',params:[
+  P('winRadius','アプリウィンドウ角丸',43,0,70)
+ ]}
+];
+var PARAMS = {}; GROUPS.forEach(function(g){ g.params.forEach(function(p){ p.group=g.id; PARAMS[p.id]=p; }); });
+function defaultValues(){ var v={}; Object.keys(PARAMS).forEach(function(id){ v[id]=PARAMS[id].def; }); return v; }
+
+/* ---------- 状態 ---------- */
+var state = {
+  values: defaultValues(),
+  device: null,          // 現在の機種（プリセット＋手動編集）
+  presets: [], presetsFromGithub: false,
+  osName: '', osHTML: '', // 読み込んだOS（埋め込み除去済みベース）
+  compat: null,
+  modelMatchOnly: true,
+  selectMode: false, sizeMode: false, guides: false,
+  zoom: 'fit', rotated: false,
+  selectedPart: null, lastRects: null, collision: false,
+  foldDisplay: 'main', valuesByDisplay: null
+};
+var undoStack = [], redoStack = [];
+function snapshot(){ return JSON.stringify({values:state.values, device:state.device, rotated:state.rotated, foldDisplay:state.foldDisplay, valuesByDisplay:state.valuesByDisplay}); }
+function pushUndo(){ undoStack.push(snapshot()); if(undoStack.length>80) undoStack.shift(); redoStack.length=0; syncUndoBtns(); }
+function restore(snap){
+  var s=JSON.parse(snap); state.values=s.values; state.device=s.device; state.rotated=s.rotated; state.foldDisplay=s.foldDisplay||'main'; state.valuesByDisplay=s.valuesByDisplay||null; syncFoldToggle();
+  refreshAllControls(); applyDevice(); applyCSS();
+}
+function syncUndoBtns(){
+  document.getElementById('tb-undo').disabled = !undoStack.length;
+  document.getElementById('tb-redo').disabled = !redoStack.length;
+}
+function isChanged(id){ return state.values[id] !== PARAMS[id].def; }
+function changedIds(){ return Object.keys(PARAMS).filter(isChanged); }
+
+var toastTimer=null;
+function toast(msg){
+  var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.classList.remove('on');},2800);
+}
+function fmtNum(v){ return (Math.round(v*100)/100).toString(); }
+/* ---------- 差分CSS生成（変更した項目だけ出す） ---------- */
+function buildCSS(v,scope){
+  v = v || state.values;
+  var P0=(scope?'html[data-paa-fold-display="'+scope+'"] ':'html ')+'body #device ';
+  var rules=[];
+  function ch(id){ return v[id]!==PARAMS[id].def; }
+  function rule(sel,props){
+    var keys=Object.keys(props).filter(function(k){return props[k]!==null&&props[k]!==undefined;});
+    if(!keys.length) return;
+    rules.push(P0+sel+'{'+keys.map(function(k){return k+':'+props[k]+' !important';}).join(';')+'}');
+  }
+  function px(id){ return fmtNum(v[id])+'px'; }
+  function only(id,val){ return ch(id)?val:null; }
+
+  /* ステータスバー */
+  rule('#status-bar',{
+    'height':only('sbH',px('sbH')), 'top':only('sbTop',px('sbTop')),
+    'padding-left':only('sbPadL',px('sbPadL')), 'padding-right':only('sbPadR',px('sbPadR')),
+    'font-size':only('sbFont',px('sbFont')), 'font-weight':only('sbWeight',String(v.sbWeight)),
+    'letter-spacing':only('sbLS',px('sbLS')),
+    'left':only('sbMarginX',px('sbMarginX')), 'right':only('sbMarginX',px('sbMarginX')),
+    'width':only('sbMarginX','auto'),
+    'border-radius':only('sbRadius',px('sbRadius')),
+    'background':only('sbBgAlpha','rgba(10,10,12,'+fmtNum(v.sbBgAlpha)+')'),
+    'backdrop-filter':only('sbBlur','blur('+px('sbBlur')+')'),
+    '-webkit-backdrop-filter':only('sbBlur','blur('+px('sbBlur')+')')
+  });
+  rule('#status-left',{'translate':(ch('sbLeftX')||ch('sbLeftY'))?px('sbLeftX')+' '+px('sbLeftY'):null});
+  rule('#status-right',{'translate':(ch('sbRightX')||ch('sbRightY'))?px('sbRightX')+' '+px('sbRightY'):null,
+    'visibility':v.sbRightShow===false?'hidden':null});
+  rule('#status-right > div',{'gap':only('sbRightGap',px('sbRightGap'))});
+  rule('#clock',{'font-size':only('sbClockSize',px('sbClockSize')),
+    'visibility':v.sbClockShow===false?'hidden':null});
+  if(ch('sbCenterReserve')&&v.sbCenterReserve>0){
+    rule('.status-half',{'max-width':'calc(50% - '+fmtNum(v.sbCenterReserve/2)+'px)','overflow':'hidden'});
+  }
+  rule('#playing-indicator',{
+    'top':only('playTop',px('playTop')), 'left':only('playLeftPct',fmtNum(v.playLeftPct)+'%'),
+    'height':only('playH',px('playH'))
+  });
+
+  /* アイコン */
+  rule('.app-icon',{
+    'width':only('icCellW',px('icCellW')), 'height':only('icCellH',px('icCellH')),
+    'translate':(ch('icGridX')||ch('icGridY'))?px('icGridX')+' '+px('icGridY'):null
+  });
+  rule('.app-icon .icon-box',{
+    'width':only('icBox',px('icBox')), 'height':only('icBox',px('icBox')),
+    'font-size':only('icGlyph',px('icGlyph')), 'border-radius':only('icRadius',px('icRadius'))
+  });
+  rule('.app-icon .icon-label',{
+    'font-size':only('icLabel',px('icLabel')), 'margin-top':only('icLabelGap',px('icLabelGap')),
+    'display':v.icLabelShow===false?'none':null
+  });
+
+  /* Dock */
+  rule('#dock',{
+    'width':(ch('dockW')||ch('dockMargin'))?'min('+px('dockW')+',calc(100% - '+fmtNum(v.dockMargin*2)+'px))':null,
+    'height':only('dockH',px('dockH')), 'bottom':only('dockBottom',px('dockBottom')),
+    'translate':only('dockX',px('dockX')+' 0px'),
+    'border-radius':only('dockRadius',px('dockRadius')),
+    'padding-left':only('dockPadX',px('dockPadX')), 'padding-right':only('dockPadX',px('dockPadX')),
+    'gap':(ch('dockGap')&&v.dockGap>0)?px('dockGap'):null,
+    'justify-content':(ch('dockGap')&&v.dockGap>0)?'center':null,
+    'background':only('dockBgAlpha','rgba(255,255,255,'+fmtNum(v.dockBgAlpha)+')'),
+    'backdrop-filter':only('dockBlur','blur('+px('dockBlur')+')'),
+    '-webkit-backdrop-filter':only('dockBlur','blur('+px('dockBlur')+')'),
+    'display':v.dockShow===false?'none':null
+  });
+  rule('.dock-item',{
+    'width':only('dockItem',px('dockItem')), 'height':only('dockItem',px('dockItem')),
+    'border-radius':only('dockItemRadius',px('dockItemRadius')),
+    'font-size':only('dockItemFont',px('dockItemFont'))
+  });
+  rule('.dock-sibling',{
+    'bottom':only('dockBtnBottom',px('dockBtnBottom')),
+    'font-size':only('dockBtnFont',px('dockBtnFont'))
+  });
+  rule('#edit-trigger',{'right':only('dockBtnSide',px('dockBtnSide'))});
+  rule('#app-drawer-trigger',{'left':only('dockBtnSide',px('dockBtnSide'))});
+
+  /* クイックパネル */
+  rule('#quick-panel',{
+    'left':only('qpInset',px('qpInset')), 'right':only('qpInset',px('qpInset')),
+    'width':only('qpInset','auto'),
+    'top':only('qpTopOffset',fmtNum(-160+v.qpTopOffset)+'px'),
+    'padding-top':only('qpContentTop',fmtNum(160+v.qpContentTop)+'px'),
+    'padding-left':only('qpPadX',px('qpPadX')), 'padding-right':only('qpPadX',px('qpPadX')),
+    'padding-bottom':only('qpPadBottom',px('qpPadBottom')),
+    'border-radius':only('qpRadius','0 0 '+px('qpRadius')+' '+px('qpRadius')),
+    'background':only('qpBgAlpha','rgba(22,22,24,'+fmtNum(v.qpBgAlpha)+')'),
+    'backdrop-filter':only('qpBlur','blur('+px('qpBlur')+')'),
+    '-webkit-backdrop-filter':only('qpBlur','blur('+px('qpBlur')+')'),
+    'max-height':only('qpMaxH','calc('+fmtNum(v.qpMaxH)+'dvh + 160px)')
+  });
+  rule('.quick-grid',{
+    'grid-template-columns':(ch('qpCols')&&v.qpCols!=='auto')?'repeat('+v.qpCols+',1fr)':null,
+    'display':(ch('qpCols')&&v.qpCols!=='auto')?'grid':null,
+    'gap':(ch('qpGapX')||ch('qpGapY'))?px('qpGapY')+' '+px('qpGapX'):null,
+    'max-width':only('qpGridMaxW',px('qpGridMaxW')),
+    'margin-left':only('qpGridMaxW','auto'), 'margin-right':only('qpGridMaxW','auto')
+  });
+  rule('.quick-icon',{
+    'width':only('qpTile',px('qpTile')), 'height':only('qpTile',px('qpTile')),
+    'border-radius':only('qpTileRadius',fmtNum(v.qpTileRadius)+'%'),
+    'font-size':only('qpTileFont',px('qpTileFont'))
+  });
+  rule('.quick-item',{'gap':only('qpLabelGap',px('qpLabelGap'))});
+  rule('.quick-item span',{
+    'font-size':only('qpLabel',px('qpLabel')),
+    'display':v.qpLabelShow===false?'none':null
+  });
+  rule('.paa-qc-row',{
+    'padding':only('qpQcPad',px('qpQcPad')+' '+fmtNum(v.qpQcPad+4)+'px'),
+    'border-radius':only('qpQcRadius',px('qpQcRadius')),
+    'font-size':only('qpQcFont',px('qpQcFont'))
+  });
+  rule('.paa-panel-head',{'font-size':only('qpHead',px('qpHead'))});
+  rule('#panel-handle',{
+    'width':only('qpHandleW',px('qpHandleW')), 'height':only('qpHandleH',px('qpHandleH')),
+    'margin-top':only('qpHandleMt',px('qpHandleMt'))
+  });
+
+  /* 通知パネル */
+  rule('#notification-panel',{
+    'padding-top':only('npContentTop',fmtNum(160+v.npContentTop)+'px'),
+    'padding-left':only('npPadX',px('npPadX')), 'padding-right':only('npPadX',px('npPadX')),
+    'max-height':only('npMaxH','calc('+fmtNum(v.npMaxH)+'dvh + 160px)')
+  });
+
+  /* スイッチャー */
+  rule('#switcher',{
+    'background':only('swBgAlpha','rgba(0,0,0,'+fmtNum(v.swBgAlpha)+')'),
+    'backdrop-filter':only('swBlur','blur('+px('swBlur')+')'),
+    '-webkit-backdrop-filter':only('swBlur','blur('+px('swBlur')+')')
+  });
+  rule('#switcher-cards',{
+    'padding-top':only('swPadTop',px('swPadTop')),
+    'padding-bottom':only('swPadBottom',px('swPadBottom')),
+    'padding-left':only('swPadSidePct',fmtNum(v.swPadSidePct)+'%'),
+    'padding-right':only('swPadSidePct',fmtNum(v.swPadSidePct)+'%')
+  });
+  rule('.switcher-card',{
+    'width':(ch('swCardMaxW')||ch('swCardWpct'))?'min('+px('swCardMaxW')+','+fmtNum(v.swCardWpct)+'vw)':null,
+    'min-width':(ch('swCardMaxW')||ch('swCardWpct'))?'0':null,
+    'height':(ch('swCardHpx')||ch('swCardHpct'))?'min('+px('swCardHpx')+','+fmtNum(v.swCardHpct)+'dvh)':null,
+    'border-radius':only('swRadius',px('swRadius')),
+    'margin-right':only('swOverlap',fmtNum(-v.swOverlap)+'px')
+  });
+  rule('#switcher-actions',{'bottom':only('swActionsBottom',px('swActionsBottom'))});
+
+  /* ホームバー */
+  rule('#home-bar',{
+    'width':only('hbW',px('hbW')), 'height':only('hbH',px('hbH')),
+    'translate':only('hbY','0px '+px('hbY')),
+    'border-radius':only('hbRadius',px('hbRadius')),
+    'opacity':only('hbOpacity',fmtNum(v.hbOpacity)),
+    'visibility':v.hbShow===false?'hidden':null
+  });
+
+  /* ロック画面 */
+  rule('#lock-screen',{
+    'padding-top':only('lkPadTop',px('lkPadTop')),
+    'padding-bottom':only('lkPadBottom',px('lkPadBottom')),
+    'padding-left':only('lkPadSide',px('lkPadSide')),
+    'padding-right':only('lkPadSide',px('lkPadSide'))
+  });
+  rule('#lock-clock',{
+    'font-size':only('lkClockSize',px('lkClockSize')),
+    'translate':(ch('lkClockX')||ch('lkClockY'))?px('lkClockX')+' '+px('lkClockY'):null
+  });
+  rule('#slider-container',{
+    'width':only('lkSliderW',px('lkSliderW')), 'height':only('lkSliderH',px('lkSliderH')),
+    'translate':only('lkSliderY','0px '+px('lkSliderY')),
+    'border-radius':only('lkSliderRadius',px('lkSliderRadius'))
+  });
+  rule('#slider-handle',{
+    'width':only('lkHandle',px('lkHandle')), 'height':only('lkHandle',px('lkHandle'))
+  });
+  rule('#slider-track',{'font-size':only('lkTrackFont',px('lkTrackFont'))});
+
+  /* ウィンドウ */
+  if(ch('winRadius')){
+    rules.push(P0.trim()+'{--paa-radius:'+px('winRadius')+' !important}');
+    rule('.window.active',{'border-radius':px('winRadius')});
+  }
+  return rules.join('\n');
+}
+/* ---------- 機種・カメラ ---------- */
+function normalizeDevice(d){
+  var o=JSON.parse(JSON.stringify(d||{}));
+  o.model=o.model||'CUSTOM'; o.name=o.name||o.model; o.maker=o.maker||'Paa';
+  o.type=o.type||'phone';
+  o.width=+o.width||412; o.height=+o.height||915;
+  o.dpr=+o.dpr||2; o.dpi=+o.dpi||420;
+  o.radius=(o.radius==null?44:+o.radius); o.bezel=(o.bezel==null?10:+o.bezel);
+  o.camera=o.camera||'punch';
+  o.cameraPos=o.cameraPos||'center';
+  o.cameraSize=(o.cameraSize==null?24:+o.cameraSize);
+  o.cameraOffset=(o.cameraOffset==null?12:+o.cameraOffset);
+  o.cameraX=(o.cameraX==null?0:+o.cameraX);
+  o.safe=o.safe||{top:0,right:0,bottom:0,left:0};
+  o.thickness=(o.thickness==null?18:Math.max(4,Math.min(44,+o.thickness)));
+  o.hingeGap=(o.hingeGap==null?6:Math.max(0,Math.min(28,+o.hingeGap)));
+  if(o.type==='fold'){
+    var fd=o.foldDisplays||{};
+    o.foldDisplays={
+      main:Object.assign({width:o.width,height:o.height,dpi:o.dpi,refreshRate:120,radius:o.radius,bezel:o.bezel,camera:o.camera,cameraPos:o.cameraPos,cameraSize:o.cameraSize,cameraOffset:o.cameraOffset,cameraX:o.cameraX},fd.main||{}),
+      sub:Object.assign({width:Math.round(o.width/2),height:o.height,dpi:o.dpi,refreshRate:120,radius:36,bezel:o.bezel,camera:'punch',cameraPos:'center',cameraSize:16,cameraOffset:12,cameraX:0},fd.sub||{})};
+  }
+  return o;
+}
+function isFold(){ return !!(state.device&&state.device.type==='fold'); }
+function activeDevice(){
+  var d=state.device; if(!d) return d;
+  if(d.type!=='fold'||!d.foldDisplays) return d;
+  return Object.assign({},d,d.foldDisplays[state.foldDisplay]||{});
+}
+function syncFoldToggle(){
+  var box=document.getElementById('fold-toggle'); if(!box) return;
+  box.style.display=isFold()?'flex':'none';
+  box.querySelectorAll('[data-fold-display]').forEach(function(b){
+    b.classList.toggle('primary',b.dataset.foldDisplay===state.foldDisplay);});
+}
+function setFoldDisplay(which){
+  if(!isFold()||which===state.foldDisplay) { syncFoldToggle(); return; }
+  if(!state.valuesByDisplay) state.valuesByDisplay={main:null,sub:null};
+  state.valuesByDisplay[state.foldDisplay]=Object.assign({},state.values);
+  state.foldDisplay=which;
+  state.values=state.valuesByDisplay[which]
+    ? Object.assign(defaultValues(),state.valuesByDisplay[which])
+    : Object.assign({},state.values);
+  syncFoldToggle(); syncDeviceFields(); refreshAllControls(); applyDevice(); applyCSS();
+  toast(which==='sub'?'サブ画面（カバー）の設定':'メイン画面（内側）の設定');
+}
+function deviceDims(){
+  var d=activeDevice();
+  return state.rotated?{w:d.height,h:d.width}:{w:d.width,h:d.height};
+}
+/* カメラ矩形（画面座標系）。中心X: left=32 / center=50% / right=w-32、+cameraX */
+function cameraRect(){
+  var d=activeDevice(), dim=deviceDims();
+  if(!d||d.camera==='none') return null;
+  var size=d.cameraSize;
+  var cx=(d.cameraPos==='left'?32:d.cameraPos==='right'?dim.w-32:dim.w/2)+d.cameraX;
+  var w,h,top;
+  if(d.camera==='punch'){ w=size; h=size; top=d.cameraOffset; }
+  else if(d.camera==='island'){ w=Math.round(size*3.4); h=size; top=d.cameraOffset; }
+  else if(d.camera==='notch'){ w=Math.max(90,Math.round(size*4.2)); h=size; top=0; }
+  else if(d.camera==='teardrop'){ w=Math.round(size*1.5); h=Math.round(size*.85); top=0; }
+  else { w=size; h=size; top=d.cameraOffset; }
+  return {x:cx-w/2,y:top,w:w,h:h,cx:cx,cy:top+h/2};
+}
+function renderFrame(){
+  var d=activeDevice(); if(!d) return;
+  var dim=deviceDims();
+  var frame=document.getElementById('frame'), screen=document.getElementById('screen');
+  var bezel=d.bezel;
+  frame.style.width=(dim.w+bezel*2)+'px';
+  frame.style.height=(dim.h+bezel*2)+'px';
+  frame.style.borderRadius=(d.radius+bezel)+'px';
+  var th=(state.device&&state.device.thickness)||18;
+  frame.style.boxShadow='0 '+(th*0.7)+'px '+(th*1.6)+'px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.14)';
+  frame.style.padding=bezel+'px';
+  screen.style.width=dim.w+'px'; screen.style.height=dim.h+'px';
+  screen.style.borderRadius=d.radius+'px';
+  var cam=document.getElementById('camera'), r=cameraRect();
+  if(r){
+    cam.style.display='block';
+    cam.style.left=r.x+'px'; cam.style.top=r.y+'px';
+    cam.style.width=r.w+'px'; cam.style.height=r.h+'px';
+    cam.style.borderRadius=(d.camera==='teardrop')?'0 0 50% 50% / 0 0 100% 100%'
+      :(d.camera==='notch')?'0 0 14px 14px':'999px';
+  } else cam.style.display='none';
+  /* ガイド */
+  var gs=document.getElementById('g-status'), ga=document.getElementById('g-avoid');
+  gs.style.top=state.values.sbTop+'px'; gs.style.height=state.values.sbH+'px';
+  if(r){
+    ga.style.display='block';
+    ga.style.left=(r.x-8)+'px'; ga.style.top=Math.max(0,r.y-8)+'px';
+    ga.style.width=(r.w+16)+'px'; ga.style.height=(r.h+16)+'px';
+  } else ga.style.display='none';
+  document.getElementById('guides').classList.toggle('on',state.guides);
+  document.getElementById('dev-name').textContent=d.name+'（'+d.model+'）'+(isFold()?(state.foldDisplay==='sub'?' サブ画面':' メイン画面'):'')+(state.rotated?' 横向き':'');
+  document.getElementById('dev-spec').textContent=
+    dim.w+'×'+dim.h+' / 角丸'+d.radius+' / ベゼル'+d.bezel+' / '+d.dpi+'dpi / カメラ:'+
+    ({none:'なし',punch:'パンチホール',teardrop:'しずく',notch:'ノッチ',island:'アイランド'}[d.camera]||d.camera)+
+    (d.camera!=='none'?' '+d.cameraPos+' '+d.cameraSize+'px 上'+d.cameraOffset+'px':'')+
+    (isFold()?' / 厚み'+((state.device&&state.device.thickness)||18)+'px ヒンジ'+((state.device&&state.device.hingeGap)||6)+'px':'');
+  fitStage();
+  checkCollision();
+}
+function fitStage(){
+  var d=activeDevice(); if(!d) return;
+  var dim=deviceDims();
+  var fw=dim.w+d.bezel*2, fh=dim.h+d.bezel*2;
+  var scale;
+  if(state.zoom==='fit'){
+    var stage=document.getElementById('stage');
+    var availW=Math.max(240,stage.clientWidth-28);
+    var availH=Math.max(360,window.innerHeight-190);
+    scale=Math.min(availW/fw,availH/fh,1.15);
+  } else scale=parseFloat(state.zoom);
+  var frame=document.getElementById('frame'), scaler=document.getElementById('scaler');
+  frame.style.transform='scale('+scale+')';
+  scaler.style.width=(fw*scale)+'px'; scaler.style.height=(fh*scale)+'px';
+}
+window.addEventListener('resize',fitStage);
+
+/* ---------- プリセット取得（GitHub → 失敗時は内蔵フォールバック） ---------- */
+function loadPresets(){
+  return fetch(PRESETS_URL).then(function(r){
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }).then(function(list){
+    if(!Array.isArray(list)||!list.length) throw new Error('empty');
+    state.presets=list.map(normalizeDevice); state.presetsFromGithub=true;
+  }).catch(function(){
+    state.presets=FALLBACK_PRESETS.map(normalizeDevice); state.presetsFromGithub=false;
+  }).then(function(){
+    var sel=document.getElementById('preset-sel');
+    if(sel){
+      sel.innerHTML=state.presets.map(function(p,i){
+        return '<option value="'+i+'">'+p.name+'（'+p.model+' / '+p.width+'×'+p.height+'）</option>';
+      }).join('')+'<option value="custom">カスタム（手動編集）</option>';
+      var note=document.getElementById('preset-note');
+      if(note) note.textContent=state.presetsFromGithub
+        ?'GitHub（paaosstore presets/PRESETS.json）から'+state.presets.length+'件取得'
+        :'GitHub取得に失敗したため内蔵プリセット'+state.presets.length+'件を表示中';
+    }
+    if(state.presets.length){
+      if(!state.device) state.device=JSON.parse(JSON.stringify(state.presets[Math.min(2,state.presets.length-1)]));
+      var idx=state.presets.findIndex(function(p){return p.model===state.device.model;});
+      var s2=document.getElementById('preset-sel');
+      if(s2) s2.value=idx>=0?String(idx):'custom';
+      syncDeviceFields(); renderFrame();
+    }
+  });
+}
+/* ---------- コントロールUI構築 ---------- */
+var rowEls={}; /* id -> {row, range, num, input} */
+function el(html){ var t=document.createElement('template'); t.innerHTML=html.trim(); return t.content.firstElementChild; }
+
+function buildControls(){
+  var root=document.getElementById('controls');
+  root.innerHTML='';
+
+  /* --- OSファイル＆機種 --- */
+  var g1=el('<details class="group" open><summary><span class="chev">▶</span>OSファイルと機種</summary><div class="gbody"></div></details>');
+  var b1=g1.querySelector('.gbody');
+  b1.appendChild(el('<div class="dropzone" id="dropzone" role="button" tabindex="0"><b>PaaOS HTML</b>をここへドラッグ＆ドロップ<br>またはクリックしてファイルを選ぶ</div>'));
+  b1.appendChild(el('<div class="fileinfo" id="fileinfo">未読込。出力済み（最適化済み）HTMLを読み込むと設定を復元して続きを編集できます。</div>'));
+  b1.appendChild(el('<div id="compat-box"></div>'));
+  var prow=el('<div class="frow"><label style="flex:1;min-width:200px">モデルプリセット（GitHub）<select id="preset-sel"></select></label></div>');
+  b1.appendChild(prow);
+  b1.appendChild(el('<div class="gnote" id="preset-note">プリセット取得中…</div>'));
+  var foldToggle=el('<div class="frow" id="fold-toggle" style="display:none;gap:8px;align-items:center"><span>折りたたみ画面</span><button class="btn" type="button" data-fold-display="main">メイン画面</button><button class="btn" type="button" data-fold-display="sub">サブ画面</button></div>');
+  b1.appendChild(foldToggle);
+  foldToggle.querySelectorAll('[data-fold-display]').forEach(function(b){
+    b.addEventListener('click',function(){ setFoldDisplay(b.dataset.foldDisplay); });});
+  var devFields=[
+    ['width','幅',160,1600],['height','高さ',160,2000],['radius','角丸',0,90],
+    ['bezel','ベゼル',0,40],['dpi','DPI',120,640],
+    ['thickness','本体の厚み',4,44],['hingeGap','ヒンジ幅',0,28]
+  ];
+  var fr=el('<div class="frow"></div>');
+  devFields.forEach(function(f){
+    var lab=el('<label>'+f[1]+'<input type="number" id="dev-'+f[0]+'" min="'+f[2]+'" max="'+f[3]+'"></label>');
+    fr.appendChild(lab);
+  });
+  b1.appendChild(fr);
+  var fr2=el('<div class="frow"></div>');
+  fr2.appendChild(el('<label>カメラ形状<select id="dev-camera"><option value="none">なし</option><option value="punch">パンチホール</option><option value="teardrop">しずく</option><option value="notch">ノッチ</option><option value="island">アイランド</option></select></label>'));
+  fr2.appendChild(el('<label>カメラ位置<select id="dev-cameraPos"><option value="left">左</option><option value="center">中央</option><option value="right">右</option></select></label>'));
+  [['cameraSize','大きさ',8,60],['cameraOffset','上からの距離',0,80],['cameraX','横微調整',-80,80]].forEach(function(f){
+    fr2.appendChild(el('<label>'+f[1]+'<input type="number" id="dev-'+f[0]+'" min="'+f[2]+'" max="'+f[3]+'"></label>'));
+  });
+  b1.appendChild(fr2);
+  b1.appendChild(el('<label class="checkline">モデル一致時のみ最適化を適用（出力HTML）<span class="tgl"><input type="checkbox" id="opt-modelmatch" checked><span class="track"></span></span></label>'));
+  root.appendChild(g1);
+
+  /* --- 画面切替・選択・ガイド --- */
+  var g2=el('<details class="group" open><summary><span class="chev">▶</span>プレビュー操作</summary><div class="gbody"></div></details>');
+  var b2=g2.querySelector('.gbody');
+  b2.appendChild(el('<div class="gnote">表示画面を切り替えて、各パーツの見え方を確認できます。</div>'));
+  var seg=el('<div class="seg" id="screen-seg"></div>');
+  [['lock','ロック'],['home','ホーム'],['quick','クイックパネル'],['notif','通知'],['switcher','スイッチャー'],['drawer','アプリ一覧']].forEach(function(s){
+    var btn=el('<button type="button" data-screen="'+s[0]+'">'+s[1]+'</button>');
+    btn.addEventListener('click',function(){
+      seg.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===btn);});
+      sendToOS({type:'screen',name:s[0]});
+    });
+    seg.appendChild(btn);
+  });
+  b2.appendChild(seg);
+  b2.appendChild(el('<label class="checkline">プレビューで選択（クリック選択＋ドラッグ移動）<span class="tgl"><input type="checkbox" id="opt-select"><span class="track"></span></span></label>'));
+  b2.appendChild(el('<label class="checkline">サイズ変更モード（ドラッグで大きさ変更）<span class="tgl"><input type="checkbox" id="opt-size"><span class="track"></span></span></label>'));
+  b2.appendChild(el('<div class="gnote">選択中はAlt+ドラッグ／ホイールでもサイズ変更できます。</div>'));
+  b2.appendChild(el('<label class="checkline">ガイド表示（中央線・ステータス範囲・カメラ回避エリア）<span class="tgl"><input type="checkbox" id="opt-guides"><span class="track"></span></span></label>'));
+  root.appendChild(g2);
+
+  /* --- パラメータグループ --- */
+  GROUPS.forEach(function(g){
+    var det=el('<details class="group" data-group="'+g.id+'"'+(g.open?' open':'')+
+      '><summary><span class="chev">▶</span>'+g.name+
+      ' <span class="warnmark" title="このパーツがOS内に見つかりません">⚠</span>'+
+      ' <span class="badge"></span>'+
+      '<button type="button" class="greset">グループをリセット</button></summary><div class="gbody"></div></details>');
+    var body=det.querySelector('.gbody');
+    if(g.note) body.appendChild(el('<div class="gnote">'+g.note+'</div>'));
+    g.params.forEach(function(p){ body.appendChild(buildParamRow(p)); });
+    det.querySelector('.greset').addEventListener('click',function(ev){
+      ev.preventDefault(); ev.stopPropagation(); pushUndo();
+      g.params.forEach(function(p){ state.values[p.id]=p.def; });
+      refreshAllControls(); applyCSS(); toast(g.name+'をリセットしました');
+    });
+    root.appendChild(det);
+  });
+
+  /* --- 出力・設定 --- */
+  var g3=el('<details class="group" open><summary><span class="chev">▶</span>出力と設定</summary><div class="gbody"></div></details>');
+  var b3=g3.querySelector('.gbody');
+  b3.appendChild(el('<div class="gnote" id="changed-note">変更項目: 0件（変更した項目だけが差分CSSとして埋め込まれます）</div>'));
+  var fr3=el('<div class="frow"></div>');
+  var btnExp=el('<button class="btn primary" type="button" id="btn-export" disabled>最適化OS HTMLを出力</button>');
+  btnExp.addEventListener('click',exportOS);
+  fr3.appendChild(btnExp);
+  var btnAuto=el('<button class="btn" type="button">カメラを避けて自動最適化</button>');
+  btnAuto.addEventListener('click',function(){ autoOptimize(true); });
+  fr3.appendChild(btnAuto);
+  b3.appendChild(fr3);
+  var fr4=el('<div class="frow"></div>');
+  var bSave=el('<button class="btn" type="button">設定JSONを保存</button>');
+  bSave.addEventListener('click',saveConfig);
+  var bLoad=el('<button class="btn" type="button">設定JSONを読込</button>');
+  bLoad.addEventListener('click',function(){ document.getElementById('file-config').click(); });
+  var bCopy=el('<button class="btn" type="button">差分CSSをコピー</button>');
+  bCopy.addEventListener('click',copyCSS);
+  var bReset=el('<button class="btn" type="button">全リセット</button>');
+  bReset.addEventListener('click',function(){
+    pushUndo(); state.values=defaultValues(); refreshAllControls(); applyCSS(); toast('全項目をリセットしました');
+  });
+  fr4.appendChild(bSave); fr4.appendChild(bLoad); fr4.appendChild(bCopy); fr4.appendChild(bReset);
+  b3.appendChild(fr4);
+  b3.appendChild(el('<pre class="cssout" id="css-out">/* 変更すると差分CSSがここに表示されます */</pre>'));
+  root.appendChild(g3);
+
+  wireDeviceFields();
+}
+
+function buildParamRow(p){
+  var row=el('<div class="prow" data-param="'+p.id+'"></div>');
+  var lab=el('<div class="plabel"><span class="dot"></span>'+p.label+'</div>');
+  var ctl=el('<div class="pctl"></div>');
+  var rec={row:row};
+  if(p.type==='num'){
+    var range=el('<input type="range" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" aria-label="'+p.label+'">');
+    var num=el('<input type="number" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" aria-label="'+p.label+' 数値">');
+    var unit=el('<span class="unit">'+p.unit+'</span>');
+    range.addEventListener('input',function(){ setParam(p.id,parseFloat(range.value),false); });
+    range.addEventListener('change',function(){ pushUndoSnapshotBefore(p.id); });
+    num.addEventListener('input',function(){ var v=parseFloat(num.value); if(!isNaN(v)) setParam(p.id,v,false); });
+    num.addEventListener('change',function(){ pushUndoSnapshotBefore(p.id); clampParam(p.id); });
+    ctl.appendChild(range); ctl.appendChild(num); ctl.appendChild(unit);
+    rec.range=range; rec.num=num;
+  } else if(p.type==='bool'){
+    var tgl=el('<span class="tgl"><input type="checkbox" aria-label="'+p.label+'"><span class="track"></span></span>');
+    var cb=tgl.querySelector('input');
+    cb.addEventListener('change',function(){ pushUndo(); setParam(p.id,cb.checked,true); });
+    ctl.appendChild(tgl); rec.input=cb;
+  } else if(p.type==='select'){
+    var sel=el('<select aria-label="'+p.label+'">'+p.options.map(function(o){
+      return '<option value="'+o[0]+'">'+o[1]+'</option>'; }).join('')+'</select>');
+    sel.addEventListener('change',function(){ pushUndo(); setParam(p.id,sel.value,true); });
+    ctl.appendChild(sel); rec.input=sel;
+  }
+  var rst=el('<button type="button" class="preset-btn" title="既定値に戻す" aria-label="'+p.label+'を既定値に戻す">↺</button>');
+  rst.addEventListener('click',function(){ pushUndo(); setParam(p.id,p.def,true); });
+  ctl.appendChild(rst);
+  row.appendChild(lab); row.appendChild(ctl);
+  rowEls[p.id]=rec;
+  return row;
+}
+/* スライダー操作開始前の状態をundoへ（連続inputで積み過ぎない） */
+var preEditSnap=null, preEditId=null;
+function markPreEdit(id){ if(preEditId!==id){ preEditSnap=snapshot(); preEditId=id; } }
+function pushUndoSnapshotBefore(id){
+  if(preEditSnap&&preEditId===id){
+    undoStack.push(preEditSnap); if(undoStack.length>80) undoStack.shift();
+    redoStack.length=0; syncUndoBtns();
+  }
+  preEditSnap=null; preEditId=null;
+}
+function clampParam(id){
+  var p=PARAMS[id]; if(p.type!=='num') return;
+  var v=Math.min(p.max,Math.max(p.min,state.values[id]));
+  if(v!==state.values[id]) setParam(id,v,true);
+}
+function setParam(id,val,refresh){
+  var p=PARAMS[id];
+  if(p.type==='num'){ val=Math.round(val*100)/100; }
+  markPreEdit(id);
+  state.values[id]=val;
+  syncRow(id); applyCSS();
+  if(refresh) refreshBadges();
+}
+function syncRow(id){
+  var p=PARAMS[id], rec=rowEls[id]; if(!rec) return;
+  var v=state.values[id];
+  rec.row.classList.toggle('changed',isChanged(id));
+  if(p.type==='num'){
+    if(document.activeElement!==rec.range) rec.range.value=v;
+    if(document.activeElement!==rec.num) rec.num.value=v;
+  } else if(p.type==='bool'){ rec.input.checked=!!v; }
+  else { rec.input.value=String(v); }
+}
+function refreshBadges(){
+  GROUPS.forEach(function(g){
+    var n=g.params.filter(function(p){return isChanged(p.id);}).length;
+    var det=document.querySelector('.group[data-group="'+g.id+'"]');
+    if(det){ var bd=det.querySelector('.badge'); bd.textContent=n+'件変更'; bd.classList.toggle('on',n>0); }
+  });
+  var total=changedIds().length;
+  var note=document.getElementById('changed-note');
+  if(note) note.textContent='変更項目: '+total+'件（変更した項目だけが差分CSSとして埋め込まれます）';
+  var out=document.getElementById('css-out');
+  if(out){ var css=buildCSS(); out.textContent=css||'/* 変更すると差分CSSがここに表示されます */'; }
+}
+function refreshAllControls(){
+  Object.keys(PARAMS).forEach(syncRow);
+  refreshBadges(); syncDeviceFields();
+  var mm=document.getElementById('opt-modelmatch'); if(mm) mm.checked=state.modelMatchOnly;
+}
+/* ---------- 機種フィールド ---------- */
+function syncDeviceFields(){
+  var d=activeDevice(); if(!d) return;
+  ['width','height','radius','bezel','dpi','cameraSize','cameraOffset','cameraX'].forEach(function(k){
+    var i=document.getElementById('dev-'+k); if(i&&document.activeElement!==i) i.value=d[k];
+  });
+  ['thickness','hingeGap'].forEach(function(k){
+    var i=document.getElementById('dev-'+k); if(i&&document.activeElement!==i&&state.device) i.value=state.device[k];
+  });
+  var c=document.getElementById('dev-camera'); if(c) c.value=d.camera;
+  var cp=document.getElementById('dev-cameraPos'); if(cp) cp.value=d.cameraPos;
+}
+function wireDeviceFields(){
+  ['width','height','radius','bezel','dpi','cameraSize','cameraOffset','cameraX','thickness','hingeGap'].forEach(function(k){
+    var i=document.getElementById('dev-'+k); if(!i) return;
+    i.addEventListener('input',function(){
+      var v=parseFloat(i.value); if(isNaN(v)||!state.device) return;
+      if((k==='thickness'||k==='hingeGap')) state.device[k]=v;
+      else if(isFold()&&state.device.foldDisplays[state.foldDisplay]) state.device.foldDisplays[state.foldDisplay][k]=v;
+      else state.device[k]=v;
+      markCustomPreset(); applyDevice();
+    });
+  });
+  ['camera','cameraPos'].forEach(function(k){
+    var i=document.getElementById('dev-'+k); if(!i) return;
+    i.addEventListener('change',function(){
+      if(!state.device) return;
+      if(isFold()&&state.device.foldDisplays[state.foldDisplay]) state.device.foldDisplays[state.foldDisplay][k]=i.value;
+      else state.device[k]=i.value;
+      markCustomPreset(); applyDevice();
+    });
+  });
+  var sel=document.getElementById('preset-sel');
+  sel.addEventListener('change',function(){
+    if(sel.value==='custom') return;
+    var p=state.presets[parseInt(sel.value,10)]; if(!p) return;
+    pushUndo();
+    state.device=JSON.parse(JSON.stringify(p)); state.rotated=false;
+    syncDeviceFields(); applyDevice();
+    toast(p.name+'（'+p.model+'）に切り替えました');
+  });
+}
+function markCustomPreset(){
+  var sel=document.getElementById('preset-sel'); if(sel) sel.value='custom';
+}
+function helloDevice(){
+  var d=activeDevice(), dim=deviceDims();
+  return {
+    model:d.model,name:d.name,maker:d.maker,type:d.type,
+    width:dim.w,height:dim.h,dpr:d.dpr,dpi:d.dpi,
+    radius:d.radius,bezel:d.bezel,
+    camera:d.camera,cameraPos:d.cameraPos,cameraSize:d.cameraSize,
+    cameraOffset:d.cameraOffset,cameraX:d.cameraX,
+    safe:d.safe||{top:0,right:0,bottom:0,left:0},
+    foldDisplays:state.device.foldDisplays||null,
+    activeDisplay:isFold()?state.foldDisplay:null,
+    face:isFold()?state.foldDisplay:null,
+    foldState:isFold()?(state.foldDisplay==='sub'?'closed':'open'):null,
+    posture:isFold()?(state.foldDisplay==='sub'?'closed':'open'):null,
+    hingeAngle:isFold()?(state.foldDisplay==='sub'?0:180):null,
+    foldFade:isFold()?{progress:0,startAngle:45,peakAngle:60,endAngle:75,blur:0,osBlur:0,opacity:1}:null,
+    thickness:state.device.thickness,hingeGap:state.device.hingeGap,
+    battery:82,charging:false,network:'Wi-Fi'
+  };
+}
+var osFrame=null;
+function postToFrame(msg){
+  if(osFrame&&osFrame.contentWindow){
+    try{ osFrame.contentWindow.postMessage(msg,'*'); }catch(e){}
+  }
+}
+function applyDevice(){
+  syncFoldToggle(); renderFrame();
+  if(osFrame){ var dim=deviceDims(); osFrame.style.width=dim.w+'px'; osFrame.style.height=dim.h+'px'; }
+  postToFrame({ns:'paa-emu',v:1,type:'device',device:helloDevice()});
+}
+function applyCSS(){
+  refreshBadges(); renderFrame();
+  sendToOS({type:'css',css:isFold()?buildCSS(state.values,state.foldDisplay):buildCSS()});
+}
+function sendToOS(msg){
+  msg.ns='paa-customizer';
+  postToFrame(msg);
+}
+
+/* ---------- OS HTML読込 ---------- */
+var COMPAT_PARTS=[
+  ['status-bar','ステータスバー','status'],['clock','時計','status'],
+  ['playing-indicator','再生中表示','status'],['desktop','デスクトップ','icons'],
+  ['dock','Dock','dock'],['dock-item','Dockアイテム','dock'],
+  ['quick-panel','クイックパネル','quick'],['quick-item','クイックタイル','quick'],
+  ['notification-panel','通知パネル','notif'],['switcher','スイッチャー','switcher'],
+  ['switcher-card','スイッチャーカード','switcher'],['home-bar','ホームバー','homebar'],
+  ['lock-screen','ロック画面','lock']
+];
+function stripEmbed(html){
+  return html
+    .replace(/<script[^>]*id="paa-ui-custom-config"[^>]*>[\s\S]*?<\/script>/gi,'')
+    .replace(/<style[^>]*id="paa-ui-custom-style"[^>]*>[\s\S]*?<\/style>/gi,'')
+    .replace(/<script[^>]*id="paa-ui-custom-runtime"[^>]*>[\s\S]*?<\/script>/gi,'');
+}
+function extractConfig(html){
+  var m=html.match(/<script[^>]*id="paa-ui-custom-config"[^>]*>([\s\S]*?)<\/script>/i);
+  if(!m) return null;
+  try{ return JSON.parse(m[1]); }catch(e){ return null; }
+}
+function loadOSFile(file){
+  if(!file) return;
+  file.text().then(function(text){ loadOS(text,file.name); })
+    .catch(function(){ toast('ファイルを読めませんでした'); });
+}
+function loadOS(html,name){
+  var cfg=extractConfig(html);
+  state.osHTML=stripEmbed(html);
+  state.osName=name||'PaaOS.html';
+  /* 互換チェック */
+  var missing=[];
+  COMPAT_PARTS.forEach(function(part){
+    if(state.osHTML.indexOf(part[0])===-1) missing.push(part);
+  });
+  state.compat={ok:COMPAT_PARTS.length-missing.length,total:COMPAT_PARTS.length,missing:missing};
+  var box=document.getElementById('compat-box');
+  box.innerHTML='<span class="compat '+(missing.length?'ng':'ok')+'">対応パーツ '+
+    state.compat.ok+'/'+state.compat.total+'</span>'+
+    (missing.length?'<div class="gnote" style="color:var(--warn)">見つからないパーツ: '+
+      missing.map(function(m){return m[1];}).join('、')+'（該当する調整は効きません）</div>':'');
+  GROUPS.forEach(function(g){
+    var det=document.querySelector('.group[data-group="'+g.id+'"]');
+    if(det) det.querySelector('.warnmark').classList.toggle('on',
+      missing.some(function(m){return m[2]===g.id;}));
+  });
+  document.getElementById('fileinfo').textContent=
+    state.osName+'（'+Math.round(html.length/1024)+'KB）を読込。プレビューはセットアップ済み状態で起動します。'+
+    (cfg?'埋め込み設定を復元しました。':'');
+  if(cfg) applyConfig(cfg,false);
+  bootPreview();
+  document.getElementById('tb-export').disabled=false;
+  var be=document.getElementById('btn-export'); if(be) be.disabled=false;
+  toast(cfg?'最適化済みHTMLの設定を復元しました':'OSを読み込みました');
+}
+function applyConfig(cfg,announce){
+  if(!cfg||typeof cfg!=='object'){ toast('設定の形式が違います'); return; }
+  pushUndo();
+  if(cfg.device) state.device=normalizeDevice(cfg.device);
+  if(cfg.params){
+    var v=defaultValues();
+    Object.keys(cfg.params).forEach(function(id){
+      if(PARAMS[id]) v[id]=cfg.params[id];
+    });
+    state.values=v;
+  }
+  if(cfg.paramsByDisplay){
+    state.valuesByDisplay={main:cfg.paramsByDisplay.main||null,sub:cfg.paramsByDisplay.sub||null};
+    state.foldDisplay=cfg.foldDisplay==='sub'?'sub':'main';
+    var cur=state.valuesByDisplay[state.foldDisplay];
+    if(cur){ var v2=defaultValues(); Object.keys(cur).forEach(function(id){ if(PARAMS[id]) v2[id]=cur[id]; }); state.values=v2; }
+  }
+  if(typeof cfg.modelMatchOnly==='boolean') state.modelMatchOnly=cfg.modelMatchOnly;
+  markCustomPreset();
+  refreshAllControls(); applyDevice(); applyCSS();
+  if(announce) toast('設定を適用しました');
+}
+/* ---------- プレビュー内bridge（実OSへ注入される） ---------- */
+function bridgeMain(){
+  var style=document.createElement('style');
+  style.id='paa-customizer-preview';
+  (document.head||document.documentElement).appendChild(style);
+  var selectMode=false, sizeMode=false, selectedEl=null, drag=null;
+  var PARTS=[
+    ['status-left','#status-left'],['status-right','#status-right'],['clock','#clock'],
+    ['playing','#playing-indicator'],['status-bar','#status-bar'],
+    ['icon-box','.app-icon .icon-box'],['app-icon','.app-icon'],
+    ['dock-item','.dock-item'],['edit-trigger','#edit-trigger'],['drawer-trigger','#app-drawer-trigger'],
+    ['dock','#dock'],['quick-icon','.quick-icon'],['quick-panel','#quick-panel'],
+    ['switcher-card','.switcher-card'],['home-bar','#home-bar'],
+    ['lock-clock','#lock-clock'],['slider','#slider-container']
+  ];
+  function post(m){ m.ns='paa-customizer'; try{ parent.postMessage(m,'*'); }catch(e){} }
+  function findPart(t){
+    for(var i=0;i<PARTS.length;i++){
+      var el=t&&t.closest?t.closest(PARTS[i][1]):null;
+      if(el) return {part:PARTS[i][0],el:el};
+    }
+    return null;
+  }
+  function outline(el){
+    if(selectedEl&&selectedEl!==el){ selectedEl.style.outline=selectedEl._paaPrevOutline||''; }
+    selectedEl=el;
+    if(el){
+      el._paaPrevOutline=el.style.outline||'';
+      el.style.outline='2px solid #3b82f6';
+      el.style.outlineOffset='2px';
+    }
+  }
+  document.addEventListener('pointerdown',function(e){
+    if(!selectMode) return;
+    var hit=findPart(e.target);
+    if(!hit) return;
+    e.preventDefault(); e.stopPropagation();
+    outline(hit.el);
+    post({type:'selected',part:hit.part});
+    drag={part:hit.part,x:e.clientX,y:e.clientY,alt:e.altKey};
+    try{ hit.el.setPointerCapture(e.pointerId); }catch(err){}
+  },true);
+  document.addEventListener('pointermove',function(e){
+    if(!selectMode||!drag) return;
+    e.preventDefault(); e.stopPropagation();
+    var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if(dx||dy){
+      post({type:'drag',part:drag.part,dx:dx,dy:dy,resize:sizeMode||drag.alt||e.altKey});
+      drag.x=e.clientX; drag.y=e.clientY;
+    }
+  },true);
+  document.addEventListener('pointerup',function(e){
+    if(drag){ post({type:'dragend',part:drag.part}); drag=null; }
+  },true);
+  document.addEventListener('click',function(e){
+    if(selectMode){ e.preventDefault(); e.stopPropagation(); }
+  },true);
+  document.addEventListener('wheel',function(e){
+    if(!selectMode||!selectedEl) return;
+    var hit=findPart(e.target);
+    if(!hit) return;
+    e.preventDefault(); e.stopPropagation();
+    post({type:'wheel',part:hit.part,deltaY:e.deltaY});
+  },{capture:true,passive:false});
+  function rectOf(sel){
+    var el=document.querySelector(sel);
+    if(!el) return null;
+    var r=el.getBoundingClientRect();
+    if(r.width===0&&r.height===0) return null;
+    return {x:r.left,y:r.top,w:r.width,h:r.height};
+  }
+  function reportRects(){
+    post({type:'rects',clock:rectOf('#clock'),right:rectOf('#status-right > div'),
+      vw:window.innerWidth,vh:window.innerHeight});
+  }
+  setInterval(reportRects,900);
+  window.addEventListener('resize',reportRects);
+  function kernelRef(){
+    try{ if(typeof kernel!=='undefined'&&kernel) return kernel; }catch(e){}
+    return window.kernel||null;
+  }
+  function showScreen(name){
+    var k=kernelRef();
+    var lock=document.getElementById('lock-screen');
+    var qp=document.getElementById('quick-panel');
+    var np=document.getElementById('notification-panel');
+    var sw=document.getElementById('switcher');
+    function hidePanels(){
+      if(qp) qp.classList.remove('active');
+      if(np) np.classList.remove('active');
+      if(k){ k.panelActive=false; k.notificationPanelActive=false; }
+    }
+    try{
+      if(name==='lock'){
+        hidePanels();
+        if(k&&k.closeSwitcher) k.closeSwitcher();
+        if(lock){ lock.style.display='flex'; lock.classList.remove('unlocked'); }
+      } else if(name==='home'){
+        if(lock){ lock.classList.add('unlocked'); setTimeout(function(){lock.style.display='none';},450); }
+        hidePanels();
+        if(k&&k.closeSwitcher) k.closeSwitcher();
+        if(k&&k.goHome) k.goHome();
+      } else if(name==='quick'){
+        if(lock) lock.style.display='none';
+        if(k&&k.togglePanel){ if(!k.panelActive) k.togglePanel(); }
+        else if(qp) qp.classList.add('active');
+      } else if(name==='notif'){
+        if(lock) lock.style.display='none';
+        if(k&&k.toggleNotificationPanel){ if(!k.notificationPanelActive) k.toggleNotificationPanel(); }
+        else if(np) np.classList.add('active');
+      } else if(name==='switcher'){
+        if(lock) lock.style.display='none';
+        hidePanels();
+        if(k&&k.showSwitcher) k.showSwitcher();
+        else if(sw){ sw.style.display='flex'; sw.style.opacity='1'; }
+      } else if(name==='drawer'){
+        if(lock) lock.style.display='none';
+        hidePanels();
+        if(k&&k.showAppDrawer) k.showAppDrawer();
+      }
+    }catch(err){}
+    setTimeout(reportRects,350);
+  }
+  window.addEventListener('message',function(e){
+    var d=e.data; if(!d||d.ns!=='paa-customizer') return;
+    if(d.type==='css'){ style.textContent=d.css||''; setTimeout(reportRects,60); }
+    else if(d.type==='select-mode'){ selectMode=!!d.on; if(!selectMode) outline(null); }
+    else if(d.type==='size-mode'){ sizeMode=!!d.on; }
+    else if(d.type==='screen'){ showScreen(d.name); }
+    else if(d.type==='rects-request'){ reportRects(); }
+  });
+  post({type:'bridge-ready'});
+}
+
+function bootPreview(){
+  var screen=document.getElementById('screen');
+  var empty=document.getElementById('empty-state');
+  if(empty) empty.style.display='none';
+  if(osFrame) osFrame.remove();
+  osFrame=document.createElement('iframe');
+  osFrame.title='PaaOSプレビュー';
+  osFrame.setAttribute('allow','autoplay; fullscreen');
+  var dim=deviceDims();
+  osFrame.style.width=dim.w+'px'; osFrame.style.height=dim.h+'px';
+  var inject='<style id="paa-customizer-preview-init"></style>'+
+    '<script>(' + bridgeMain.toString() + ')();<\/script>';
+  var html=state.osHTML;
+  var idx=html.toLowerCase().lastIndexOf('</body>');
+  html=(idx>=0)?html.slice(0,idx)+inject+html.slice(idx):html+inject;
+  screen.insertBefore(osFrame,screen.firstChild);
+  osFrame.srcdoc=html;
+  renderFrame();
+}
+
+/* ---------- 仮想ストレージ（OSのRPCに応答。応答しないとbootが止まる） ---------- */
+var vfs=new Map(); /* path -> {kind:'dir'} | {kind:'file',blob,type,updated} */
+/* プレビューは初回セットアップを飛ばしてロック/ホームから確認できるよう、
+   最小configを種まきしておく（OS側の既定値とマージされる） */
+(function seedVfs(){
+  vfs.set('system',{kind:'dir'});
+  var blob=new Blob(['{"userName":"Paa"}'],{type:'application/json'});
+  vfs.set('system/config.json',{kind:'file',blob:blob,type:'application/json',updated:Date.now()});
+})();
+function vfsNorm(p){ return String(p||'').replace(/^\/+|\/+$/g,''); }
+function vfsParent(p){ var i=p.lastIndexOf('/'); return i<0?'':p.slice(0,i); }
+function handleRPC(msg){
+  var op=msg.op, path=vfsNorm(msg.path);
+  function reply(value){
+    postToFrame({ns:'paa-emu',v:1,type:'rpc-result',id:msg.id,ok:true,value:value});
+  }
+  try{
+    if(op==='stat'){
+      var e=vfs.get(path);
+      reply(path===''?{exists:true,kind:'directory'}:{exists:!!e,kind:e?(e.kind==='dir'?'directory':e.kind):null});
+    } else if(op==='list'){
+      var entries=[], seen={};
+      vfs.forEach(function(entry,p){
+        if(!p) return;
+        if(vfsParent(p)===path){
+          var name=p.split('/').pop();
+          if(!seen[name]){ seen[name]=1; entries.push({name:name,kind:entry.kind==='dir'?'directory':entry.kind}); }
+        }
+      });
+      reply({entries:entries});
+    } else if(op==='readFile'){
+      var f=vfs.get(path);
+      if(f&&f.kind==='file'){
+        reply({exists:true,blob:f.blob,type:f.type||(f.blob&&f.blob.type)||'',updated:f.updated||Date.now()});
+      } else reply({exists:false,blob:null,type:'',updated:0});
+    } else if(op==='writeFile'){
+      var data=(msg.blob!==undefined?msg.blob:(msg.data!==undefined?msg.data:
+        (msg.content!==undefined?msg.content:(msg.text!==undefined?msg.text:''))));
+      var blob=(data instanceof Blob)?data:new Blob([data==null?'':data],
+        {type:msg.type||'application/octet-stream'});
+      /* 親ディレクトリを用意 */
+      var parts=path.split('/'); parts.pop();
+      var acc='';
+      parts.forEach(function(seg){ acc=acc?acc+'/'+seg:seg; if(!vfs.has(acc)) vfs.set(acc,{kind:'dir'}); });
+      vfs.set(path,{kind:'file',blob:blob,type:msg.type||blob.type,updated:Date.now()});
+      reply({exists:true,updated:Date.now()});
+    } else if(op==='mkdir'){
+      if(path&&!vfs.has(path)) vfs.set(path,{kind:'dir'});
+      reply({exists:true});
+    } else if(op==='remove'){
+      var existed=vfs.has(path);
+      var prefix=path+'/';
+      Array.from(vfs.keys()).forEach(function(p){
+        if(p===path||p.indexOf(prefix)===0) vfs.delete(p);
+      });
+      reply({exists:existed});
+    } else {
+      reply({exists:false});
+    }
+  }catch(err){
+    postToFrame({ns:'paa-emu',v:1,type:'rpc-result',id:msg.id,ok:false,
+      error:String(err&&err.message||err),value:{exists:false}});
+  }
+}
+
+/* ---------- 親側メッセージ受信 ---------- */
+window.addEventListener('message',function(e){
+  var d=e.data; if(!d||typeof d!=='object') return;
+  if(d.ns==='paa-emu'){
+    if(d.type==='ready-request'){
+      postToFrame({ns:'paa-emu',v:1,type:'hello',device:helloDevice(),
+        os:{name:'PaaOS Glide',version:'3.5',provider:'PaaPaaSeizin',build:'5779'},
+        settings:{brightness:.85,volume:.7,muted:false,orientation:state.rotated?'landscape':'portrait'},
+        storage:{mode:'virtual',rootName:'PaaOS UIカスタマイザー'},boot:true});
+      /* boot直後に現在の調整と選択モードを送る */
+      setTimeout(function(){
+        sendToOS({type:'css',css:buildCSS()});
+        sendToOS({type:'select-mode',on:state.selectMode});
+        sendToOS({type:'size-mode',on:state.sizeMode});
+        sendToOS({type:'rects-request'});
+      },80);
+    } else if(d.type==='rpc'){
+      handleRPC(d);
+    }
+    /* request(localstorage等)は無視 */
+    return;
+  }
+  if(d.ns==='paa-customizer'){
+    if(d.type==='bridge-ready'){
+      sendToOS({type:'css',css:buildCSS()});
+      sendToOS({type:'select-mode',on:state.selectMode});
+      sendToOS({type:'size-mode',on:state.sizeMode});
+    } else if(d.type==='selected'){
+      state.selectedPart=d.part;
+      var info=PART_INFO[d.part];
+      document.getElementById('selinfo').innerHTML=
+        '選択中: <b>'+(info?info.label:d.part)+'</b> — ドラッグで移動、Alt+ドラッグ／ホイールでサイズ変更。数値UIとも連動します。';
+      if(info&&info.group){
+        var det=document.querySelector('.group[data-group="'+info.group+'"]');
+        if(det&&!det.open) det.open=true;
+      }
+    } else if(d.type==='drag'){
+      handlePartDrag(d.part,d.dx,d.dy,d.resize);
+    } else if(d.type==='dragend'){
+      pushUndoSnapshotBefore('__drag__');
+    } else if(d.type==='wheel'){
+      handlePartWheel(d.part,d.deltaY);
+    } else if(d.type==='rects'){
+      state.lastRects=d; checkCollision();
+    }
+  }
+});
+/* ---------- パーツ直感操作（ドラッグ/ホイール → パラメータ） ---------- */
+/* move: [xParam,yParam] / size: サイズParam（dyで増減） */
+var PART_INFO={
+  'status-bar':{label:'ステータスバー',group:'status',move:[null,'sbTop'],size:'sbH'},
+  'status-left':{label:'ステータスバー左グループ',group:'status',move:['sbLeftX','sbLeftY'],size:'sbFont'},
+  'status-right':{label:'ステータスバー右グループ',group:'status',move:['sbRightX','sbRightY'],size:'sbFont'},
+  'clock':{label:'時計',group:'status',move:['sbLeftX','sbLeftY'],size:'sbClockSize'},
+  'playing':{label:'再生中表示',group:'status',move:['playLeftPct','playTop'],size:'playH',xPct:true},
+  'app-icon':{label:'アプリアイコン',group:'icons',move:['icGridX','icGridY'],size:'icBox'},
+  'icon-box':{label:'アイコン箱',group:'icons',move:['icGridX','icGridY'],size:'icBox'},
+  'dock':{label:'Dock',group:'dock',move:['dockX','dockBottom'],size:'dockH',yInvert:true},
+  'dock-item':{label:'Dockアイテム',group:'dock',move:['dockX','dockBottom'],size:'dockItem',yInvert:true},
+  'edit-trigger':{label:'編集ボタン',group:'dock',move:['dockBtnSide','dockBtnBottom'],size:'dockBtnFont',xInvert:true,yInvert:true},
+  'drawer-trigger':{label:'アプリ一覧ボタン',group:'dock',move:['dockBtnSide','dockBtnBottom'],size:'dockBtnFont',yInvert:true},
+  'quick-panel':{label:'クイックパネル',group:'quick',move:[null,'qpContentTop'],size:'qpTile'},
+  'quick-icon':{label:'クイックタイル',group:'quick',move:[null,'qpContentTop'],size:'qpTile'},
+  'switcher-card':{label:'スイッチャーカード',group:'switcher',move:[null,'swPadTop'],size:'swCardMaxW'},
+  'home-bar':{label:'ホームバー',group:'homebar',move:[null,'hbY'],size:'hbW'},
+  'lock-clock':{label:'ロック時計',group:'lock',move:['lkClockX','lkClockY'],size:'lkClockSize'},
+  'slider':{label:'ロック解除スライダー',group:'lock',move:[null,'lkSliderY'],size:'lkSliderW'}
+};
+function bumpParam(id,delta){
+  if(!id||!delta) return;
+  var p=PARAMS[id]; if(!p||p.type!=='num') return;
+  var v=Math.min(p.max,Math.max(p.min,Math.round((state.values[id]+delta)*2)/2));
+  state.values[id]=v; syncRow(id);
+}
+function handlePartDrag(part,dx,dy,resize){
+  var info=PART_INFO[part]; if(!info) return;
+  markPreEdit('__drag__');
+  if(resize){
+    bumpParam(info.size,Math.abs(dx)>Math.abs(dy)?dx:dy);
+  } else {
+    var dim=deviceDims();
+    if(info.move[0]){
+      var ddx=info.xPct?dx/dim.w*100:dx;
+      bumpParam(info.move[0],info.xInvert?-ddx:ddx);
+    }
+    if(info.move[1]) bumpParam(info.move[1],info.yInvert?-dy:dy);
+  }
+  applyCSS();
+}
+function handlePartWheel(part,deltaY){
+  var info=PART_INFO[part]; if(!info||!info.size) return;
+  markPreEdit('__drag__');
+  bumpParam(info.size,deltaY<0?1:-1);
+  applyCSS();
+  clearTimeout(handlePartWheel._t);
+  handlePartWheel._t=setTimeout(function(){ pushUndoSnapshotBefore('__drag__'); },500);
+}
+
+/* ---------- カメラ衝突検出 ---------- */
+function rectsOverlap(a,b){
+  return a&&b&&a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+}
+function checkCollision(){
+  var banner=document.getElementById('collision-banner');
+  if(!banner) return;
+  var cam=cameraRect(), r=state.lastRects;
+  var hit=false, who='';
+  if(cam&&r){
+    if(rectsOverlap(cam,r.clock)){ hit=true; who='時計'; }
+    else if(rectsOverlap(cam,r.right)){ hit=true; who='右グループ'; }
+  }
+  state.collision=hit;
+  banner.classList.toggle('on',hit);
+  if(hit) document.getElementById('collision-text').textContent=
+    'カメラとステータスバーの'+who+'が重なっています';
+}
+
+/* ---------- カメラを避けて自動最適化 ---------- */
+function autoOptimize(announce){
+  var d=state.device, cam=cameraRect();
+  if(!cam){ if(announce) toast('この機種にはカメラがありません'); return; }
+  pushUndo();
+  var v=state.values, dim=deviceDims();
+  var camBottom=cam.y+cam.h;
+  /* ステータスバーの高さでカメラを収める */
+  v.sbH=Math.max(v.sbH,Math.min(90,Math.ceil(camBottom+8)));
+  var centerDist=Math.abs(cam.cx-dim.w/2);
+  if(centerDist<dim.w*0.18){
+    /* 中央カメラ: 中央確保幅で左右を止める */
+    v.sbCenterReserve=Math.max(v.sbCenterReserve,Math.ceil(cam.w+36));
+    v.playTop=Math.max(v.playTop,Math.ceil(camBottom+6));
+  } else if(cam.cx<dim.w/2){
+    /* 左カメラ: 左余白をカメラ右端の外へ */
+    v.sbPadL=Math.max(v.sbPadL,Math.ceil(cam.x+cam.w+14));
+    v.sbCenterReserve=PARAMS.sbCenterReserve.def;
+  } else {
+    v.sbPadR=Math.max(v.sbPadR,Math.ceil(dim.w-cam.x+14));
+    v.sbCenterReserve=PARAMS.sbCenterReserve.def;
+  }
+  /* クイックパネル内容とアイコングリッドも逃がす */
+  v.qpContentTop=Math.max(v.qpContentTop,Math.ceil(camBottom+12));
+  v.npContentTop=Math.max(v.npContentTop,Math.ceil(camBottom+12));
+  v.icGridY=Math.max(v.icGridY,Math.ceil(camBottom+10-v.sbH));
+  refreshAllControls(); applyCSS();
+  if(announce) toast('カメラを避けて自動最適化しました（↩で戻せます）');
+}
+
+/* ---------- 出力 ---------- */
+function foldParamsByDisplay(){
+  var map={main:null,sub:null};
+  if(state.valuesByDisplay){ map.main=state.valuesByDisplay.main; map.sub=state.valuesByDisplay.sub; }
+  map[state.foldDisplay]=Object.assign({},state.values);
+  return map;
+}
+function currentConfig(){
+  return {
+    customizer:'PaaOS UIカスタマイザー',
+    customizerVersion:CUSTOMIZER_VERSION,
+    model:state.device?state.device.model:null,
+    modelMatchOnly:state.modelMatchOnly,
+    device:state.device,
+    params:Object.assign({},state.values),
+    foldDisplay:isFold()?state.foldDisplay:null,
+    paramsByDisplay:isFold()?foldParamsByDisplay():null,
+    changed:changedIds(),
+    exportedAt:new Date().toISOString()
+  };
+}
+function runtimeScript(){
+  return '<script id="paa-ui-custom-runtime">(function(){'+
+    'var cfgEl=document.getElementById("paa-ui-custom-config");'+
+    'var style=document.getElementById("paa-ui-custom-style");'+
+    'if(!cfgEl||!style)return;'+
+    'var cfg;try{cfg=JSON.parse(cfgEl.textContent);}catch(e){return;}'+
+    'function check(){try{'+
+      'var m=(window.PaaDevice&&PaaDevice.info&&PaaDevice.info())||null;'+
+      'var model=m&&(m.model||(m.device&&m.device.model));'+
+      'if(model&&cfg.modelMatchOnly&&cfg.model&&model!==cfg.model){style.disabled=true;}'+
+      'else if(model){style.disabled=false;}'+
+    '}catch(e){}}'+
+    'check();'+
+    'var n=0;var t=setInterval(function(){check();if(++n>20)clearInterval(t);},500);'+
+    'window.addEventListener("message",function(e){'+
+      'if(e.data&&e.data.ns==="paa-emu"&&(e.data.type==="hello"||e.data.type==="device"))setTimeout(check,50);'+
+    '});'+
+  '})();<\/script>';
+}
+function buildExportHTML(){
+  var cfg=currentConfig();
+  var css;
+  if(isFold()){
+    var map=foldParamsByDisplay();
+    css=[buildCSS(Object.assign(defaultValues(),map.main||{}),'main'),
+         buildCSS(Object.assign(defaultValues(),map.sub||{}),'sub')].filter(Boolean).join('\n');
+  } else css=buildCSS();
+  var embed=
+    '<script type="application/json" id="paa-ui-custom-config">'+
+      JSON.stringify(cfg).replace(/</g,'\\u003c')+'<\/script>\n'+
+    '<style id="paa-ui-custom-style">\n/* PaaOS UIカスタマイザー v'+CUSTOMIZER_VERSION+
+      ' / '+(cfg.model||'')+' 向け差分CSS（変更項目のみ） */\n'+css+'\n</style>\n'+
+    runtimeScript()+'\n';
+  var html=stripEmbed(state.osHTML);
+  var idx=html.toLowerCase().lastIndexOf('</body>');
+  return (idx>=0)?html.slice(0,idx)+embed+html.slice(idx):html+embed;
+}
+function download(name,content,type){
+  var blob=new Blob([content],{type:type||'text/html;charset=utf-8'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
+}
+function exportOS(){
+  if(!state.osHTML){ toast('先にOS HTMLを読み込んでください'); return; }
+  var base=state.osName.replace(/\.html?$/i,'').replace(/-[A-Za-z0-9-]+-optimized$/,'');
+  var model=state.device?state.device.model:'CUSTOM';
+  download(base+'-'+model+'-optimized.html',buildExportHTML());
+  toast('最適化OS HTMLを出力しました（変更'+changedIds().length+'件）');
+}
+function saveConfig(){
+  var model=state.device?state.device.model:'CUSTOM';
+  download('paa-ui-custom-'+model+'.json',JSON.stringify(currentConfig(),null,2),'application/json');
+  toast('設定JSONを保存しました');
+}
+function copyCSS(){
+  var css=buildCSS();
+  if(!css){ toast('変更項目がありません'); return; }
+  function done(){ toast('差分CSSをコピーしました'); }
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(css).then(done,function(){ fallbackCopy(css); done(); });
+  } else { fallbackCopy(css); done(); }
+}
+function fallbackCopy(text){
+  var ta=document.createElement('textarea');
+  ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand('copy'); }catch(e){}
+  ta.remove();
+}
+/* ---------- 初期化 ---------- */
+function init(){
+  buildControls();
+  state.device=normalizeDevice(FALLBACK_PRESETS[2]); /* 取得完了まで仮表示 */
+  syncDeviceFields(); renderFrame(); refreshAllControls(); syncUndoBtns();
+  loadPresets();
+
+  var fileOS=document.getElementById('file-os');
+  function pickOS(){ fileOS.click(); }
+  document.getElementById('tb-load').addEventListener('click',pickOS);
+  document.getElementById('empty-load').addEventListener('click',pickOS);
+  fileOS.addEventListener('change',function(){
+    loadOSFile(fileOS.files[0]); fileOS.value='';
+  });
+  var dz=document.getElementById('dropzone');
+  dz.addEventListener('click',pickOS);
+  dz.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pickOS(); } });
+  ['dragover','dragenter'].forEach(function(ev){
+    document.addEventListener(ev,function(e){
+      e.preventDefault();
+      dz.classList.add('over'); document.getElementById('stage').classList.add('over');
+    });
+  });
+  ['dragleave','drop'].forEach(function(ev){
+    document.addEventListener(ev,function(e){
+      e.preventDefault();
+      dz.classList.remove('over'); document.getElementById('stage').classList.remove('over');
+    });
+  });
+  document.addEventListener('drop',function(e){
+    var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+    if(f) loadOSFile(f);
+  });
+
+  var fileCfg=document.getElementById('file-config');
+  fileCfg.addEventListener('change',function(){
+    var f=fileCfg.files[0]; fileCfg.value='';
+    if(!f) return;
+    f.text().then(function(t){
+      try{ applyConfig(JSON.parse(t),true); }
+      catch(e){ toast('設定JSONを読めませんでした'); }
+    });
+  });
+
+  document.getElementById('tb-export').addEventListener('click',exportOS);
+  document.getElementById('tb-auto').addEventListener('click',function(){ autoOptimize(true); });
+  document.getElementById('btn-autofix').addEventListener('click',function(){ autoOptimize(true); });
+  document.getElementById('tb-undo').addEventListener('click',doUndo);
+  document.getElementById('tb-redo').addEventListener('click',doRedo);
+  document.addEventListener('keydown',function(e){
+    var tag=(e.target&&e.target.tagName)||'';
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return;
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); e.shiftKey?doRedo():doUndo(); }
+    else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){ e.preventDefault(); doRedo(); }
+  });
+
+  document.getElementById('zoom-sel').addEventListener('change',function(e){
+    state.zoom=e.target.value; fitStage();
+  });
+  document.getElementById('btn-rotate').addEventListener('click',function(){
+    state.rotated=!state.rotated;
+    if(osFrame){ var dim=deviceDims(); osFrame.style.width=dim.w+'px'; osFrame.style.height=dim.h+'px'; }
+    applyDevice();
+  });
+
+  document.getElementById('opt-select').addEventListener('change',function(e){
+    state.selectMode=e.target.checked;
+    sendToOS({type:'select-mode',on:state.selectMode});
+    document.getElementById('selinfo').textContent=state.selectMode
+      ?'選択モードON: 実OSのパーツをクリックしてください。'
+      :'「プレビューで選択」をONにすると、実OSのパーツをクリックしてドラッグ移動・Alt+ドラッグ／ホイールでサイズ変更できます。';
+  });
+  document.getElementById('opt-size').addEventListener('change',function(e){
+    state.sizeMode=e.target.checked;
+    sendToOS({type:'size-mode',on:state.sizeMode});
+  });
+  document.getElementById('opt-guides').addEventListener('change',function(e){
+    state.guides=e.target.checked; renderFrame();
+  });
+  document.getElementById('opt-modelmatch').addEventListener('change',function(e){
+    state.modelMatchOnly=e.target.checked;
+  });
+}
+function doUndo(){
+  if(!undoStack.length) return;
+  redoStack.push(snapshot());
+  preEditSnap=null; preEditId=null;
+  restore(undoStack.pop()); syncUndoBtns(); toast('元に戻しました');
+}
+function doRedo(){
+  if(!redoStack.length) return;
+  undoStack.push(snapshot());
+  preEditSnap=null; preEditId=null;
+  restore(redoStack.pop()); syncUndoBtns(); toast('やり直しました');
+}
+document.addEventListener('DOMContentLoaded',init);
+</script>
+</body>
+</html>
