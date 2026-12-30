@@ -232,11 +232,13 @@
 <section id="preset-manager" class="card">
       <h2>📱 モデル別プリセット管理</h2>
       <p>管理者がプリセットを登録します。ユーザーはPaaEmuでプリセットを選ぶと、構成・スペック・サイズが決まり、OSが自動で割り振られます。アップデートはモデルごとに個別配信され、モデル該当なしはGenericが来ます。自動で選別されるので、ユーザーが手で選ぶ必要はありません。従来方式（UPINFO＋UP_*.zip）も残りますが、新方式のアプデは従来方式OSには来ません。</p>
-      <pre>PaaOS Glide 3.5/
-|- Generic/
-|  |- os.zip        ← 共通OS
-|- &lt;モデル名&gt;/
-   |- os.zip        ← モデル専用OS（あれば優先、無ければGeneric）</pre>
+      <pre>PaaOS Glide 3.5/        Paa Watch OS 1.5/      Paa TV OS x.y/
+|- Generic/os.zip        |- Generic/os.zip      |- Generic/os.zip
+|- &lt;モデル名&gt;/os.zip   |- &lt;モデル名&gt;/os.zip |- &lt;モデル名&gt;/os.zip
+UPINFO.json の delivery.versions に全バージョンを並べ、PaaEmuは自分の
+モデルと照らし合わせて合ったモデルの場所から取ります。os.zipを
+アップロードすると、そのバージョン/モデルがdelivery.versionsへ
+マージ登録されます（他のバージョンは消えません）。</pre>
 
       <h3>登録済みプリセット</h3>
       <label>モデルで探す <input id="pm-search" placeholder="例: PAA-HIGH"></label>
@@ -331,12 +333,15 @@
       <h3>モデル別OS配信</h3>
       <div>
         <label>バージョンフォルダ <input id="pm-version-dir" value="PaaOS Glide 3.5"></label>
+        <label>OS名 <input id="pm-os-name" placeholder="PaaOS Glide（空欄=フォルダ名から）"></label>
+        <label>バージョン <input id="pm-os-version" placeholder="3.5（空欄=フォルダ名から）"></label>
+        <label>対応タイプ（カンマ区切り、空欄=プリセット/フォルダ名から） <input id="pm-os-types" placeholder="phone,fold,tablet"></label>
         <label>配信先モデル（空欄=Generic） <input id="pm-os-model" placeholder="PAA-X1"></label>
         <label>os.zip <input id="pm-os-file" type="file" accept=".zip"></label>
       </div>
       <p>
         <button id="pm-os-upload" type="button">os.zipをアップロード</button>
-        <button id="pm-upinfo" type="button">UPINFO.jsonの配信設定を更新</button>
+        <button id="pm-upinfo" type="button">UPINFO.jsonの配信設定を更新（既存バージョンは保持してマージ）</button>
       </p>
       <p>トークンは「設定」カテゴリのGitHubトークンを共用します。</p>
       <p id="pm-status"></p>
@@ -1056,12 +1061,18 @@
                     return;
                 }
 
-                // 2. UPINFO.json の内容を作成
+                // 2. UPINFO.json の内容を作成（モデル別配信 delivery は消さない）
+                let existingDelivery = null;
+                try {
+                    const cur = await fetch('UPINFO.json', { cache: 'no-cache' });
+                    if (cur.ok) existingDelivery = (await cur.json()).delivery || null;
+                } catch (e) {}
                 const upinfo = {
                     version: version,
                     filename: filename,
                     description: description || ''
                 };
+                if (existingDelivery) upinfo.delivery = existingDelivery;
                 const upinfoJson = JSON.stringify(upinfo, null, 2);
                 const upinfoBase64 = utf8ToBase64(upinfoJson);
 
@@ -1317,6 +1328,58 @@
           .then(function(){status('プリセットをpushしました');})
           .catch(function(e){status('push失敗: '+e.message);});
       };
+      function inferDeliveryTypes(dir,name){
+        var hint=String(name||dir).toLowerCase();
+        if(/watch/.test(hint))return ['watch'];
+        if(/\btv\b|television/.test(hint))return ['tv'];
+        if(/glide|phone|paaos/.test(hint))return ['phone','fold','tablet'];
+        return [];
+      }
+      function mergeDelivery(info,dir,model){
+        /* delivery.versions へマージする。単一versionDirで上書きすると
+           後から登録したバージョン（例: Watch）で他モデル（Glide）が
+           辿れなくなるため、既存バージョンは必ず保持する */
+        var name=$('pm-os-name').value.trim();
+        var version=$('pm-os-version').value.trim();
+        if(!name||!version){
+          var m=dir.match(/^(.*?)\s+(\d+(?:\.\d+)*)$/);
+          if(m){if(!name)name=m[1];if(!version)version=m[2];}
+        }
+        if(!name)name=dir;
+        var types=$('pm-os-types').value.split(',').map(function(x){return x.trim();}).filter(Boolean);
+        if(!types.length&&model&&model!=='Generic'){
+          var preset=presets.find(function(x){return x.model===model;});
+          if(preset&&preset.type)types=[preset.type];
+          if(types[0]==='phone')types=['phone','fold','tablet'];
+        }
+        if(!types.length)types=inferDeliveryTypes(dir,name);
+        var d=(info.delivery&&typeof info.delivery==='object')?info.delivery:{};
+        var versions=Array.isArray(d.versions)?d.versions.slice():[];
+        if(!versions.length&&d.versionDir&&d.versionDir!==dir){
+          /* 旧単一形式をversionsへ移行して保持する */
+          versions.push({name:d.versionDir,version:d.versionDir,versionDir:d.versionDir,
+            types:inferDeliveryTypes(d.versionDir,''),models:[],
+            modelPattern:d.modelPattern||d.versionDir+'/{model}/os.zip',
+            generic:d.generic||d.versionDir+'/Generic/os.zip'});
+        }
+        var entry=versions.find(function(e){return e.versionDir===dir;});
+        if(!entry){entry={models:[]};versions.push(entry);}
+        entry.name=name;entry.version=version||dir;entry.versionDir=dir;
+        if(types.length)entry.types=types;
+        if(!Array.isArray(entry.models))entry.models=[];
+        if(model&&model!=='Generic'&&entry.models.indexOf(model)<0)entry.models.push(model);
+        entry.modelPattern=dir+'/{model}/os.zip';
+        entry.generic=dir+'/Generic/os.zip';
+        info.delivery={structure:'<versionDir>/<model>/os.zip',versions:versions,
+          fallback:'generic',autoSelectByModel:true,presets:'presets/PRESETS.json',
+          legacy:'UPINFO.json + UP_*.zip（従来方式OSには従来方式だけ）'};
+        return info;
+      }
+      function updateUpinfoDelivery(dir,model){
+        return fetch('UPINFO.json',{cache:'no-cache'}).then(function(r){return r.json();})
+          .then(function(info){return putFile('UPINFO.json',
+            text64(JSON.stringify(mergeDelivery(info,dir,model),null,2)),'UPINFO配信設定を更新: '+dir);});
+      }
       $('pm-os-upload').onclick=function(){
         var f=$('pm-os-file').files[0];
         if(!f){status('os.zipを選んでください');return;}
@@ -1327,20 +1390,17 @@
         reader.onload=function(){
           var base64=String(reader.result).split(',')[1];
           putFile(path,base64,'モデル別OS配信: '+path)
-            .then(function(){status('アップロードしました: '+path);})
+            .then(function(){return updateUpinfoDelivery(dir,model);})
+            .then(function(){status('アップロード＋UPINFO登録しました: '+path);})
             .catch(function(e){status('アップロード失敗: '+e.message);});
         };
         reader.readAsDataURL(f);
       };
       $('pm-upinfo').onclick=function(){
         var dir=$('pm-version-dir').value.trim()||'PaaOS Glide 3.5';
-        fetch('UPINFO.json',{cache:'no-cache'}).then(function(r){return r.json();}).then(function(info){
-          info.delivery={structure:'<versionDir>/<model>/os.zip',versionDir:dir,
-            generic:dir+'/Generic/os.zip',modelPattern:dir+'/{model}/os.zip',
-            fallback:'generic',autoSelectByModel:true,presets:'presets/PRESETS.json',
-            legacy:'UPINFO.json + UP_*.zip（従来方式OSには従来方式だけ）'};
-          return putFile('UPINFO.json',text64(JSON.stringify(info,null,2)),'UPINFO配信設定を更新');
-        }).then(function(){status('UPINFO.jsonを更新しました');})
+        var model=$('pm-os-model').value.trim()||'Generic';
+        updateUpinfoDelivery(dir,model)
+          .then(function(){status('UPINFO.jsonを更新しました（既存バージョン保持）');})
           .catch(function(e){status('UPINFO更新失敗: '+e.message);});
       };
     })();
