@@ -42,9 +42,13 @@ details.card>div{padding:0 13px 13px}
 #power-hint b{color:var(--text)}
 /* ===== デバイス枠：OS描画は .screen の中だけ。z-index はここで固定 ===== */
 #sizer{position:relative;flex:none;transition:width .45s cubic-bezier(.32,.72,.24,1),height .45s cubic-bezier(.32,.72,.24,1)}
-#device{position:absolute;left:0;top:0;transform-origin:0 0;isolation:isolate;transition:width .45s cubic-bezier(.32,.72,.24,1),height .45s cubic-bezier(.32,.72,.24,1),transform .45s cubic-bezier(.32,.72,.24,1)}
+#device{position:absolute;left:0;top:0;transform-origin:0 0;isolation:isolate;transition:left .45s cubic-bezier(.32,.72,.24,1),top .45s cubic-bezier(.32,.72,.24,1),width .45s cubic-bezier(.32,.72,.24,1),height .45s cubic-bezier(.32,.72,.24,1),transform .45s cubic-bezier(.32,.72,.24,1)}
 .side-btn{position:absolute;z-index:1;background:linear-gradient(90deg,#4a5468,#1a1f2a);border:0;border-radius:4px;padding:0;touch-action:none;box-shadow:0 2px 8px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.25);transition:left .45s cubic-bezier(.32,.72,.24,1),top .45s cubic-bezier(.32,.72,.24,1),width .45s,height .45s}
 .side-btn:active,.side-btn.held{background:linear-gradient(90deg,#6b7a96,#232a38)}
+#nav-bezel{position:absolute;z-index:6;display:none;align-items:center;justify-content:space-evenly}
+#nav-bezel button{flex:1;height:100%;background:none;border:0;padding:0;cursor:pointer;color:#d7deeb;opacity:.85;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none}
+#nav-bezel button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+#nav-bezel button:active{opacity:1;transform:scale(.92)}
 #frame-body{position:absolute;inset:0;z-index:2;border-radius:var(--frame-radius);background:linear-gradient(145deg,#454e61,#11141b 38%,#2a3040 72%,#0b0e14);box-shadow:0 34px 90px rgba(0,0,0,.65),inset 0 0 0 1px rgba(255,255,255,.16),inset 0 0 0 3px rgba(0,0,0,.55)}
 #screen{position:absolute;z-index:3;overflow:hidden;border-radius:var(--screen-radius);background:#000;isolation:isolate;contain:paint;transition:left .45s,top .45s,width .45s,height .45s,border-radius .45s}
 #os-frame{position:absolute;inset:0;z-index:0;width:100%;height:100%;border:0;display:block;background:#000}
@@ -80,8 +84,8 @@ details.card>div{padding:0 13px 13px}
 #fold-model.fold-3d #fold-left,#fold-model.fold-3d #device{pointer-events:none}
 #fold-model.fold-3d .side-btn{pointer-events:auto}
 .fold-face{position:absolute;inset:0;backface-visibility:hidden}
-.fold-shell{background:#1c1c1f;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
-.fold-backface{background:#1c1c1f;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
+.fold-shell{background:var(--bezel-color,#1c1c1f);box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
+.fold-backface{background:var(--bezel-color,#1c1c1f);box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
 .fold-edge{position:absolute;pointer-events:none;background:linear-gradient(90deg,#2a2a2e,#1a1a1c 45%,#232327 80%,#121214);backface-visibility:hidden}
 .fold-edge-h{background:linear-gradient(180deg,#2e2e33,#141416 45%,#232327 80%,#0e0e10)}
 /* 側面は角丸周に沿う分割壁（押し出し）。板1枚だと円柱状に離れて角で尖る */
@@ -161,7 +165,7 @@ body{background:#101012}
 input,select{background:#101012;border:1px solid #34343a;border-radius:8px}
 #stage-wrap{background:#101012}
 #toolbar{background:#141416;border-bottom:1px solid #2a2a2e}
-#frame-body{background:#1c1c1f;box-shadow:0 18px 50px rgba(0,0,0,.55),inset 0 0 0 1px #34343a}
+#frame-body{background:var(--bezel-color,#1c1c1f);box-shadow:0 18px 50px rgba(0,0,0,.55),inset 0 0 0 1px #34343a}
 .side-btn{background:transparent;box-shadow:none;cursor:pointer}
 .side-btn::after{content:'';position:absolute;background:#3a3a3e;border-radius:3px;transition:background .1s}
 .side-btn[data-side="right"]::after{right:6px;top:0;width:7px;height:100%}
@@ -513,6 +517,20 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
     </div>
 
     <div class="group">
+      <h3>下ベゼルの3ボタン</h3>
+      <label class="check-row"><input type="checkbox" id="nav-bezel-show"><span>戻る・ホーム・履歴を下ベゼルに置く<small>昔のスマホのように、画面の下のベゼルに物理ボタンとして付けます。下ベゼルはボタンが収まる太さまで自動で広がります。本体を回転させると一緒に回ります。</small></span></label>
+      <label class="f" for="nav-bezel-order">並び順</label>
+      <select id="nav-bezel-order"><option value="back-home-recents">戻る・ホーム・履歴</option><option value="recents-home-back">履歴・ホーム・戻る</option></select>
+      <label class="f" for="bezel-color">ベゼルの色</label>
+      <div class="row"><input type="color" id="bezel-color" value="#1c1c1f" style="width:56px;height:36px;padding:2px">
+      <button class="btn small" data-bezel-color="#1c1c1f">黒</button>
+      <button class="btn small" data-bezel-color="#f2f2f4">白</button>
+      <button class="btn small" data-bezel-color="#c7ccd6">シルバー</button>
+      <button class="btn small" data-bezel-color="#2b4c8c">青</button>
+      <button class="btn small" data-bezel-color="#8c2b2b">赤</button></div>
+    </div>
+
+    <div class="group">
       <h3>モデルでプリセットを探す</h3>
       <p class="hint">paaosstoreの登録モデルから機種構成を適用します。通常は適用時に、そのモデル向けOSも自動で割り振られます。電源を切らずに編集モードで起動中に適用した場合は、再起動を避けるためOSの自動割り振りを行いません。</p>
       <label class="f" for="preset-model">モデル名</label>
@@ -636,7 +654,7 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
         <label class="f" for="c-network">ネットワーク</label>
         <select id="c-network"><option>5G / Wi-Fi 7</option><option>4G / Wi-Fi 6</option><option>Wi-Fiのみ</option><option>有線LAN</option><option>オフライン</option></select>
         <p class="hint">CPU・RAM・GPU・DPR・リフレッシュレートは機種情報としてOSへ渡ります（ブラウザの実性能は制限できません）。ストレージ容量は仮想ディスクの上限として実際に効きます。解像度はそのままOSの画面サイズになります。</p>
-        <button class="btn primary guide-main-btn" id="btn-apply-custom">この構成を使う</button>
+        <p class="hint">編集するとその場で反映されて自動で保存されます。</p><button class="btn primary guide-main-btn" id="btn-apply-custom">この構成を使う（自動保存済み）</button>
       </div>
     </details>
   </section>
@@ -842,6 +860,11 @@ details.card>summary{min-height:44px;display:flex;align-items:center}
           <div class="fold-shade" id="fold-right-shade"></div>
         </div>
         <div id="frame-edge"></div>
+        <div id="nav-bezel">
+          <button type="button" data-nav="back" title="戻る" aria-label="戻る"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7z"/></svg></button>
+          <button type="button" data-nav="home" title="ホーム" aria-label="ホーム"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></svg></button>
+          <button type="button" data-nav="recents" title="履歴" aria-label="履歴"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button>
+        </div>
         <div class="fold-face fold-backface" id="fold-right-back" style="display:none"></div>
         <div class="fold-edge" data-redge="l" style="display:none"></div><div class="fold-edge" data-redge="r" style="display:none"></div>
         <div class="fold-edge fold-edge-h" data-redge="t" style="display:none"></div><div class="fold-edge fold-edge-h" data-redge="b" style="display:none"></div>
@@ -922,7 +945,7 @@ function normalizeCfg(c){c=Object.assign(defaultConfig(),c||{});
  /* 自動アップデートは既定ON。旧既定OFFで保存された構成も一度だけONへ移行する
     （移行後は手でOFFにすればそのまま維持。手で選んだOSは自動更新対象外） */
  if(!c.uefi.autoUpdateDefaultV2){c.uefi.autoUpdate=true;c.uefi.autoUpdateDefaultV2=true;}
- c.settings=Object.assign(defaultConfig().settings,c.settings);c.os=Object.assign(defaultConfig().os,c.os);
+ c.settings=Object.assign(defaultConfig().settings,c.settings);c.settings.navButtons=Object.assign({show:false,order:'back-home-recents'},c.settings.navButtons||{});if(!/^#[0-9a-fA-F]{6}$/.test(c.settings.bezelColor||''))c.settings.bezelColor='#1c1c1f';c.os=Object.assign(defaultConfig().os,c.os);
  c.bootGif=Object.assign(defaultConfig().bootGif,c.bootGif);c.custom=Object.assign(structuredClone(DEFAULT_CUSTOM),c.custom);
  c.custom.cameraX=clamp(c.custom.cameraX==null?0:c.custom.cameraX,-160,160);
  c.custom.foldDisplays={main:Object.assign({},DEFAULT_FOLD_DISPLAYS.main,(c.custom.foldDisplays||{}).main),
@@ -977,6 +1000,7 @@ function orientedDevice(angleOverride){const d=structuredClone(device());const r
    cameraSize:act.cameraSize,cameraOffset:act.cameraOffset,cameraX:act.cameraX,
    bezelTop:act.bezelTop==null?act.bezel:act.bezelTop,bezelBottom:act.bezelBottom==null?act.bezel:act.bezelBottom});
  }
+ d.navButtons=structuredClone(cfg.settings.navButtons||{show:false,order:'back-home-recents'});
  d.orientation=(rot===90||rot===270)?'landscape':'portrait';
  if(d.orientation==='landscape'&&d.height>d.width){[d.width,d.height]=[d.height,d.width];
   const sf=d.safe||{top:0,right:0,bottom:0,left:0};
@@ -1466,16 +1490,27 @@ function camShape(el,disp){
  else if(disp.camera==='bezel'){top=null;}
  return {w,h,top};
 }
-function placeFoldCam(el,disp,baseX,baseY,dispW,bezelTop,frontZ){
+function placeFoldCam(el,disp,baseX,baseY,dispW,bezelTop,frontZ,rot){
  if(!el)return;
  if(disp.camera==='none'){el.style.display='none';return;}
  const s=camShape(el,disp);
  const frac=disp.cameraPos==='left'?0.14:disp.cameraPos==='right'?0.86:0.5;
- const cx=baseX+dispW*frac+clamp(disp.cameraX==null?0:disp.cameraX,-160,160);
+ const camX=clamp(disp.cameraX==null?0:disp.cameraX,-160,160);
+ const edge=s.top==null?-Math.round(bezelTop/2+s.h/2):s.top;
  el.style.display='block';el.style.width=s.w+'px';el.style.height=s.h+'px';
- el.style.left=(cx-s.w/2)+'px';
- el.style.top=(s.top==null?baseY-bezelTop/2-s.h/2:baseY+s.top)+'px';
- el.style.transform='translateZ('+(frontZ+1)+'px)';
+ /* 非折りたたみと同じ回転対応。90°で上辺→左辺、270°で上辺→右辺 */
+ if(rot===90){el.style.left=(baseX+edge+(s.h-s.w)/2)+'px';
+  el.style.top=(baseY+disp.height*(1-frac)-s.h/2-camX)+'px';
+  el.style.transform='translateZ('+(frontZ+1)+'px) rotate(-90deg)';}
+ else if(rot===270){el.style.left=(baseX+dispW-edge-(s.h+s.w)/2)+'px';
+  el.style.top=(baseY+disp.height*frac-s.h/2+camX)+'px';
+  el.style.transform='translateZ('+(frontZ+1)+'px) rotate(90deg)';}
+ else if(rot===180){el.style.left=(baseX+dispW*(1-frac)-s.w/2-camX)+'px';
+  el.style.top=(baseY+disp.height-s.h-edge)+'px';
+  el.style.transform='translateZ('+(frontZ+1)+'px) rotate(180deg)';}
+ else{el.style.left=(baseX+dispW*frac-s.w/2+camX)+'px';
+  el.style.top=(baseY+edge)+'px';
+  el.style.transform='translateZ('+(frontZ+1)+'px)';}
 }
 function foldPose(angle){
  /* 参考サイトの姿勢: カメラは固定で、開閉するのはヒンジだけ。
@@ -1545,11 +1580,18 @@ function applyFoldDisplayPower(d){
 function renderDevice(angleOverride){
  const d=orientedDevice(angleOverride);const bezel=clamp(d.bezel,0,40);
  const bezelTop=clamp(d.bezelTop==null?bezel:d.bezelTop,0,90);
- const bezelBottom=clamp(d.bezelBottom==null?bezel:d.bezelBottom,0,90);
+ let bezelBottom=clamp(d.bezelBottom==null?bezel:d.bezelBottom,0,90);
+ const navBtns=cfg.settings.navButtons||{show:false};
+ const navShow=!!navBtns.show&&d.type!=='tv'&&d.type!=='desktop'&&d.type!=='watch';
+ if(navShow)bezelBottom=Math.max(bezelBottom,46);
  const rot=d.rotation||0;
  const isFold3d=d.type==='fold'&&(rot===0||rot===180);
  const stage=$('stage');const availW=Math.max(220,stage.clientWidth-44),availH=Math.max(220,stage.clientHeight-64);
  const sizer=$('sizer'),model=$('fold-model'),el=$('device'),screen=$('screen'),left=$('fold-left');
+ const bezelColor=/^#[0-9a-fA-F]{6}$/.test(cfg.settings.bezelColor||'')?cfg.settings.bezelColor:'#1c1c1f';
+ model.style.setProperty('--bezel-color',bezelColor);
+ const bc=[1,3,5].map(i=>parseInt(bezelColor.slice(i,i+2),16));
+ $('nav-bezel').style.color=(bc[0]*.299+bc[1]*.587+bc[2]*.114)>150?'#22242a':'#d7deeb';
  el.classList.toggle('fold-3d',isFold3d);model.classList.toggle('fold-3d',isFold3d);
  if(isFold3d){
   const g=foldGeom(d),main=g.main,sub=g.sub,depth=g.depth,fz=depth/2;
@@ -1659,10 +1701,11 @@ function renderDevice(angleOverride){
   /* カメラは使用中画面のものだけ、ゲスト層ローカル座標で出す */
   $('fold-left-cam').style.display='none';$('fold-sub-cam').style.display='none';
   const actDisp=d.activeDisplay==='sub'?sub:main;
-  placeFoldCam($('camera'),actDisp,0,0,actDisp.width,d.activeDisplay==='sub'?g.subTop:g.mainTop,0);
+  placeFoldCam($('camera'),actDisp,0,0,actDisp.width,d.activeDisplay==='sub'?g.subTop:g.mainTop,0,rot);
   layoutGuest(d,g,angle,mainY,subX,subY,fitScale);
   /* 物理ボタン: 右パネル側面（厚みの面）に付く。アクションは左パネル外側 */
   layoutFoldButtons(d,g,angle);
+  $('nav-bezel').style.display='none';
   applyFoldDisplayPower(d);
   $('btn-rotate').textContent='回転 '+rot+'°';
   $('toolbar-title').textContent=d.name+' · '+d.width+'×'+d.height;
@@ -1675,27 +1718,37 @@ function renderDevice(angleOverride){
  $('fold-right-back').style.display='none';$('fold-right-rail').style.display='none';
  el.querySelectorAll('[data-redge]').forEach(e=>e.style.display='none');
  sizer.style.transition='';
- const fw=d.width+bezel*2,fh=d.height+bezelTop+bezelBottom;
+ /* 回転は本体そのものを回す。ベゼル・ボタン・カメラは筐体についてくる。
+    OS画面だけは横向き寸法で正立させて追従させる */
+ const ow=rot===90||rot===270?d.height:d.width,oh=rot===90||rot===270?d.width:d.height;
+ const fw0=ow+bezel*2,fh0=oh+bezelTop+bezelBottom;
+ const fw=rot===90||rot===270?fh0:fw0,fh=rot===90||rot===270?fw0:fh0;
+ const bz=rot===90?{l:bezelTop,t:bezel}
+  :rot===270?{l:bezelBottom,t:bezel}
+  :rot===180?{l:bezel,t:bezelBottom}
+  :{l:bezel,t:bezelTop};
  let scale=cfg.zoom==='fit'?Math.min(availW/fw,availH/fh,1.6):Number(cfg.zoom)||1;
  sizer.style.width=(fw*scale)+'px';sizer.style.height=(fh*scale)+'px';
  model.style.width=fw+'px';model.style.height=fh+'px';
  model.style.marginLeft=(-fw/2)+'px';model.style.marginTop=(-fh/2)+'px';
  model.style.transform='scale('+scale+')';
- el.style.left='0';el.style.top='0';
- el.style.width=fw+'px';el.style.height=fh+'px';el.style.transform='none';
+ el.style.left=((fw-fw0)/2)+'px';el.style.top=((fh-fh0)/2)+'px';
+ el.style.width=fw0+'px';el.style.height=fh0+'px';
+ el.style.transformOrigin='50% 50%';
+ el.style.transform=rot===90?'rotate(-90deg)':rot===270?'rotate(90deg)':rot===180?'rotate(180deg)':'none';
  el.style.setProperty('--frame-radius',(d.radius+bezel)+'px');
  el.style.setProperty('--screen-radius',d.radius+'px');
  const fb=$('frame-body');fb.style.left='0';fb.style.width='';fb.style.clipPath='none';
  fb.style.borderRadius='';fb.style.transform='';
  screen.style.left=bezel+'px';screen.style.top=bezelTop+'px';
- screen.style.width=d.width+'px';screen.style.height=d.height+'px';
+ screen.style.width=ow+'px';screen.style.height=oh+'px';
  screen.style.borderRadius='';screen.style.clipPath='none';screen.style.transform='';
  const guest=$('guest-layer');guestDisplay=null;
- guest.style.transition='none';guest.style.filter='';guest.style.clipPath='none';guest.style.opacity='';
+ guest.style.transition='width .45s cubic-bezier(.32,.72,.24,1),height .45s cubic-bezier(.32,.72,.24,1),transform .45s cubic-bezier(.32,.72,.24,1)';guest.style.filter='';guest.style.clipPath='none';guest.style.opacity='';
  $('fold-crease').style.display='none';$('fold-touch').style.display='none';
  guest.style.width=d.width+'px';guest.style.height=d.height+'px';setGuestPad(0,d.height);
  guest.style.borderRadius=d.radius+'px';
- guest.style.transform='translate3d('+bezel+'px,'+bezelTop+'px,0.6px)';
+ guest.style.transform='translate3d('+bz.l+'px,'+bz.t+'px,0.6px)';
  const frame=$('os-frame');
  frame.style.left='0';frame.style.width='100%';
  $('frame-edge').style.clipPath='none';$('frame-edge').style.borderRadius='';$('frame-edge').style.transform='';
@@ -1705,31 +1758,29 @@ function renderDevice(angleOverride){
  const place=(id,side,pos,len)=>{const b=$(id);if(b.parentElement!==el)el.appendChild(b);
   b.style.display='block';b.dataset.side=side;b.style.transform='';b.classList.remove('fold-side-btn');
   if(side==='left'||side==='right'){b.style.width=bw+'px';b.style.height=len+'px';b.style.top=pos+'px';
-   b.style.left=side==='left'?(-16)+'px':(fw-6)+'px';}
+   b.style.left=side==='left'?(-16)+'px':(fw0-6)+'px';}
   else{b.style.height=bw+'px';b.style.width=len+'px';b.style.left=pos+'px';
-   b.style.top=side==='top'?(-16)+'px':(fh-6)+'px';}};
+   b.style.top=side==='top'?(-16)+'px':(fh0-6)+'px';}};
  const hideBtn=id=>{$(id).style.display='none';};
  if(d.type==='tv'||d.type==='desktop'){
   hideBtn('side-action');hideBtn('side-vol-up');hideBtn('side-vol-down');
-  place('side-power','bottom',Math.round(fw*.88),90);
+  place('side-power','bottom',Math.round(fw0*.88),90);
  }else if(d.type==='watch'){
   hideBtn('side-vol-up');hideBtn('side-vol-down');
-  place('side-action','right',Math.round(fh*.30),54);
-  place('side-power','right',Math.round(fh*.52),84);
- }else if(rot===0){place('side-action','left',Math.round(fh*.15),64);place('side-vol-up','right',Math.round(fh*.16),84);
-  place('side-vol-down','right',Math.round(fh*.16)+94,84);place('side-power','right',Math.round(fh*.16)+198,112);}
- else if(rot===180){place('side-action','right',Math.round(fh*.76),64);place('side-vol-up','left',Math.round(fh*.72),84);
-  place('side-vol-down','left',Math.round(fh*.72)-94,84);place('side-power','left',Math.round(fh*.72)-198,112);}
- else if(rot===90){place('side-action','bottom',Math.round(fw*.14),64);place('side-vol-up','top',Math.round(fw*.58),84);
-  place('side-vol-down','top',Math.round(fw*.58)+94,84);place('side-power','top',Math.round(fw*.58)+198,112);}
- else{place('side-action','top',Math.round(fw*.78),64);place('side-vol-up','bottom',Math.round(fw*.34),84);
-  place('side-vol-down','bottom',Math.round(fw*.34)-94,84);place('side-power','bottom',Math.round(fw*.34)-198,112);}
+  place('side-action','right',Math.round(fh0*.30),54);
+  place('side-power','right',Math.round(fh0*.52),84);
+ }else{
+  place('side-action','left',Math.round(fh0*.15),64);
+  place('side-vol-up','right',Math.round(fh0*.16),84);
+  place('side-vol-down','right',Math.round(fh0*.16)+94,84);
+  place('side-power','right',Math.round(fh0*.16)+198,112);
+ }
  if(cfg.deviceId==='custom'&&cfg.custom.buttons&&d.type!=='tv'&&d.type!=='desktop'&&d.type!=='watch'){
   const map={power:'side-power',volup:'side-vol-up',voldown:'side-vol-down',action:'side-action'};
   Object.keys(map).forEach(k=>{const b=cfg.custom.buttons[k];if(!b)return;
    if(b.show===false){hideBtn(map[k]);return;}
    const side=b.side||'right';
-   const along=(side==='left'||side==='right')?fh:fw;
+   const along=(side==='left'||side==='right')?fh0:fw0;
    place(map[k],side,Math.round(along*clamp(b.pos==null?16:b.pos,0,95)/100),clamp(b.len||84,24,220));});
  }
  /* カメラ：#screen の内側座標で正確に中央。回転時は辺の中央へ回る */
@@ -1740,8 +1791,11 @@ function renderDevice(angleOverride){
   cam.style.width=w+'px';cam.style.height=h+'px';cam.style.transform='';
   if(rot===0){cam.style.left=(d.width*camFrac-w/2+camX)+'px';cam.style.top=edgeInset+'px';}
   else if(rot===180){cam.style.left=(d.width*(1-camFrac)-w/2-camX)+'px';cam.style.top=(d.height-h-edgeInset)+'px';cam.style.transform='rotate(180deg)';}
-  else if(rot===90){cam.style.left=(edgeInset+(h-w)/2)+'px';cam.style.top=(d.height*camFrac-h/2+camX)+'px';cam.style.transform='rotate(90deg)';}
-  else{cam.style.left=(d.width-edgeInset-(h+w)/2)+'px';cam.style.top=(d.height*(1-camFrac)-h/2-camX)+'px';cam.style.transform='rotate(-90deg)';}};
+  /* 回転方向は物理ボタン配置と合わせる。90°=筐体を反時計回り（上辺→左辺）、
+     270°=時計回り（上辺→右辺）。ノッチの開口は画面内側を向く。
+     横位置は回転で反転する側がある。中心は要素中心で回るので h/2 で取る */
+  else if(rot===90){cam.style.left=(edgeInset+(h-w)/2)+'px';cam.style.top=(d.height*(1-camFrac)-h/2-camX)+'px';cam.style.transform='rotate(-90deg)';}
+  else{cam.style.left=(d.width-edgeInset-(h+w)/2)+'px';cam.style.top=(d.height*camFrac-h/2+camX)+'px';cam.style.transform='rotate(90deg)';}};
  const camSize=clamp(d.cameraSize||20,8,60),camOff=d.cameraOffset==null?12:clamp(d.cameraOffset,0,60);
  if(d.camera==='bezel'){cam.style.clipPath='none';cam.style.borderRadius='50%';
   camCenter(camSize,camSize,-Math.round(bezelTop/2+camSize/2));}
@@ -1751,6 +1805,12 @@ function renderDevice(angleOverride){
   cam.style.clipPath='path("M0 0 H'+tw+' C'+tw+' '+Math.round(th*.55)+' '+Math.round(tw*.78)+' '+th+' '+Math.round(tw/2)+' '+th+' C'+Math.round(tw*.22)+' '+th+' 0 '+Math.round(th*.55)+' 0 0 Z")';camCenter(tw,th,0);}
  else if(d.camera==='island'){cam.style.clipPath='none';cam.style.borderRadius='99px';camCenter(Math.round(camSize*6.1),Math.round(camSize*1.7),camOff);}
  else if(d.camera==='notch'){cam.style.clipPath='none';cam.style.borderRadius='0 0 20px 20px';camCenter(Math.round(camSize*8.4),Math.round(camSize*1.4),0);}
+ const navEl=$('nav-bezel');
+ if(navShow){navEl.style.display='flex';
+  navEl.style.left=bezel+'px';navEl.style.width=ow+'px';
+  navEl.style.top=(bezelTop+oh)+'px';navEl.style.height=bezelBottom+'px';
+  navEl.style.flexDirection=navBtns.order==='recents-home-back'?'row-reverse':'row';
+ }else navEl.style.display='none';
  $('btn-rotate').textContent='回転 '+rot+'°';
  $('toolbar-title').textContent=d.name+' · '+d.width+'×'+d.height;
  $('device-summary').textContent=d.maker+' / '+d.type+' / '+d.width+'×'+d.height+' @'+d.refreshRate+'Hz / '+d.cpu+' / RAM '+d.ramGB+'GB / '+d.storageGB+'GB';
@@ -2487,6 +2547,19 @@ bindHold($('side-vol-down'),{onPress:()=>volumeButton(-1),onRepeat:()=>volumeBut
 bindHold($('side-action'),{onPress:()=>{if(Power.state==='running')osButton('action','press');}});
 $('btn-vol-up').onclick=()=>volumeButton(1);
 $('btn-vol-down').onclick=()=>volumeButton(-1);
+$('bezel-color').oninput=e=>{cfg.settings.bezelColor=e.target.value;saveCfg();renderDevice();};
+document.querySelectorAll('[data-bezel-color]').forEach(b=>b.onclick=()=>{
+ cfg.settings.bezelColor=b.dataset.bezelColor;$('bezel-color').value=b.dataset.bezelColor;saveCfg();renderDevice();});
+$('nav-bezel-show').onchange=e=>{cfg.settings.navButtons.show=e.target.checked;saveCfg();renderDevice();sendDevice();};
+$('nav-bezel-order').onchange=e=>{cfg.settings.navButtons.order=e.target.value;saveCfg();renderDevice();};
+document.querySelectorAll('#nav-bezel button').forEach(b=>{
+ let timer=null,long=false;
+ b.addEventListener('pointerdown',e=>{e.preventDefault();long=false;
+  timer=setTimeout(()=>{long=true;if(Power.state==='running')osButton(b.dataset.nav,'longpress');},500);});
+ b.addEventListener('pointerup',()=>{clearTimeout(timer);
+  if(!long&&Power.state==='running')osButton(b.dataset.nav,'press');});
+ b.addEventListener('pointercancel',()=>clearTimeout(timer));
+ b.addEventListener('contextmenu',e=>e.preventDefault());});
 $('btn-back').onclick=()=>{if(Power.state==='running')osButton('back','press');};
 $('btn-home').onclick=()=>{if(Power.state==='running')osButton('home','press');};
 $('btn-recents').onclick=()=>{if(Power.state==='running')osButton('recents','press');};
@@ -2759,6 +2832,9 @@ $('storage-mode').value=cfg.storage.mode;
   $(pre+'-camera-x').value=clamp(v.cameraX==null?0:v.cameraX,-160,160);});
  $('c-thickness').value=c.thickness==null?18:c.thickness;$('c-hinge-gap').value=c.hingeGap==null?6:c.hingeGap;
  $('fold-displays').style.display=c.type==='fold'?'block':'none';}
+ const nb=cfg.settings.navButtons||{show:false,order:'back-home-recents'};
+ $('nav-bezel-show').checked=!!nb.show;$('nav-bezel-order').value=nb.order||'back-home-recents';
+ $('bezel-color').value=cfg.settings.bezelColor||'#1c1c1f';
  syncBatteryUi();syncFoldUi();
  applyBrightnessLayer();
 }
@@ -3006,9 +3082,7 @@ $('hinge-angle').onchange=e=>{setHinge(Number(e.target.value),true);sendDeviceTh
  $('fold-hinge-gap').oninput=e=>{cfg.custom.hingeGap=clamp(Number(e.target.value),0,28);saveCfg();syncFoldUi();renderDevice();sendDevice();};
  document.querySelectorAll('[data-posture]').forEach(b=>b.onclick=()=>{
   animateHinge(b.dataset.posture==='closed'?0:b.dataset.posture==='half'?90:180);});
- $('btn-apply-custom').onclick=()=>{
-  if(!hardwareChangeGuard('カスタム構成の変更'))return;
-  cfg.custom={id:'custom',name:$('c-name').value||'カスタム機種',maker:$('c-maker').value||'Paa',model:$('c-model').value.trim()||'PAA-CUSTOM',type:$('c-type').value,
+ function readCustomConfig(){return {id:'custom',name:$('c-name').value||'カスタム機種',maker:$('c-maker').value||'Paa',model:$('c-model').value.trim()||'PAA-CUSTOM',type:$('c-type').value,
    width:clamp($('c-width').value,160,3840),height:clamp($('c-height').value,160,3840),
    dpr:clamp($('c-dpr').value,1,4),refreshRate:clamp($('c-refresh').value,30,240),
    radius:clamp($('c-radius').value,0,90),bezel:clamp($('c-bezel').value,0,40),camera:$('c-camera').value,
@@ -3024,8 +3098,20 @@ $('hinge-angle').onchange=e=>{setHinge(Number(e.target.value),true);sendDeviceTh
     show:$('btn-'+k+'-show').checked,side:$('btn-'+k+'-side').value,
     pos:clamp($('btn-'+k+'-pos').value,0,95),len:clamp($('btn-'+k+'-len').value,24,220)}])),
    thickness:clamp($('c-thickness').value,4,44),hingeGap:clamp($('c-hinge-gap').value,0,28),
-   foldDisplays:{main:readFoldDisplay('fm'),sub:readFoldDisplay('fs')}};
-  cfg.deviceId='custom';delete $('custom-box').dataset.dirtyMachine;saveCfg();syncPanel(true);renderDevice();sendDevice();
+   foldDisplays:{main:readFoldDisplay('fm'),sub:readFoldDisplay('fs')}};}
+ /* 構成編集は保存ボタンなしで即反映・即保存 */
+ let customApplyTimer=null;
+ function applyCustomRealtime(){
+  cfg.custom=readCustomConfig();cfg.deviceId='custom';
+  saveCfg();renderDevice();sendDevice();
+  const ds=$('device-select');if(ds&&ds.value!=='custom')ds.value='custom';
+ }
+ $('custom-box').addEventListener('input',e=>{
+  if(e.target.type==='number'&&e.target.value==='')return;
+  clearTimeout(customApplyTimer);customApplyTimer=setTimeout(applyCustomRealtime,120);});
+ $('custom-box').addEventListener('change',e=>{
+  clearTimeout(customApplyTimer);customApplyTimer=setTimeout(applyCustomRealtime,30);});
+ $('btn-apply-custom').onclick=()=>{applyCustomRealtime();
   log('カスタム構成を保存・反映: '+cfg.custom.width+'×'+cfg.custom.height+' / RAM '+cfg.custom.ramGB+'GB / '+cfg.custom.storageGB+'GB');
  };
  $('btn-preset-search').onclick=async()=>{
@@ -3045,6 +3131,8 @@ $('hinge-angle').onchange=e=>{setHinge(Number(e.target.value),true);sendDeviceTh
      if(!hardwareChangeGuard('プリセット適用'))return;
      cfg.custom=Object.assign(structuredClone(DEFAULT_CUSTOM),x,{id:'custom'});
      cfg.custom.cameraX=clamp(cfg.custom.cameraX==null?0:cfg.custom.cameraX,-160,160);
+     if(x.bezelColor)cfg.settings.bezelColor=x.bezelColor;
+     if(x.navButtons)cfg.settings.navButtons=Object.assign({show:false,order:'back-home-recents'},x.navButtons);
      cfg.deviceId='custom';delete $('custom-box').dataset.dirtyMachine;saveCfg();syncPanel(true);renderDevice();sendDevice();
      if(liveEditModeEnabled()&&Power.state!=='off'){
       log('プリセットを適用: '+x.model+' '+x.name+'。電源を切らずに編集モードのため、OS自動割り振りは行いません');
