@@ -283,5 +283,105 @@
         "cameraX": 0
       }
     }
+  },
+  {
+    "name": "PaaPhone A5",
+    "maker": "Paa",
+    "model": "PAA-P-509",
+    "type": "phone",
+    "width": 412,
+    "height": 732,
+    "dpr": 2,
+    "refreshRate": 60,
+    "radius": 4,
+    "bezel": 15,
+    "camera": "bezel",
+    "dpi": 420,
+    "foldState": "open",
+    "cameraPos": "center",
+    "cameraSize": 26,
+    "cameraOffset": 12,
+    "cameraX": -93,
+    "safe": {
+      "top": 0,
+      "right": 0,
+      "bottom": 0,
+      "left": 0
+    },
+    "cpu": "PaaSoC 8050",
+    "cores": 8,
+    "clock": 2.6,
+    "gpu": "PaaGraphics 600",
+    "ramGB": 4,
+    "storageGB": 64,
+    "batteryMah": 3100,
+    "network": "4G / Wi-Fi 6",
+    "bezelTop": 90,
+    "bezelBottom": 90,
+    "buttons": {
+      "power": {
+        "show": true,
+        "side": "right",
+        "pos": 41,
+        "len": 112
+      },
+      "volup": {
+        "show": true,
+        "side": "right",
+        "pos": 15,
+        "len": 72
+      },
+      "voldown": {
+        "show": true,
+        "side": "right",
+        "pos": 24,
+        "len": 72
+      },
+      "action": {
+        "show": false,
+        "side": "left",
+        "pos": 58,
+        "len": 64
+      }
+    },
+    "thickness": 18,
+    "hingeGap": 6,
+    "foldDisplays": {
+      "main": {
+        "width": 768,
+        "height": 882,
+        "dpi": 420,
+        "refreshRate": 120,
+        "radius": 28,
+        "bezel": 10,
+        "bezelTop": 10,
+        "bezelBottom": 10,
+        "camera": "punch",
+        "cameraPos": "center",
+        "cameraSize": 20,
+        "cameraOffset": 12,
+        "cameraX": 0
+      },
+      "sub": {
+        "width": 384,
+        "height": 882,
+        "dpi": 420,
+        "refreshRate": 120,
+        "radius": 36,
+        "bezel": 10,
+        "bezelTop": 10,
+        "bezelBottom": 10,
+        "camera": "punch",
+        "cameraPos": "center",
+        "cameraSize": 16,
+        "cameraOffset": 12,
+        "cameraX": 0
+      }
+    },
+    "bezelColor": "#142038",
+    "navButtons": {
+      "show": true,
+      "order": "back-home-recents"
+    }
   }
 ]
