@@ -15,7 +15,8 @@
         "models": [
           "PAA-P-190",
           "PAA-P-F90",
-          "PAA-P-110"
+          "PAA-P-110",
+          "PAA-P-509"
         ],
         "modelPattern": "PaaOS Glide 3.5/{model}/os.zip",
         "generic": "PaaOS Glide 3.5/Generic/os.zip"
