@@ -1585,7 +1585,7 @@ function renderDevice(angleOverride){
  const navShow=!!navBtns.show&&d.type!=='tv'&&d.type!=='desktop'&&d.type!=='watch';
  if(navShow)bezelBottom=Math.max(bezelBottom,46);
  const rot=d.rotation||0;
- const isFold3d=d.type==='fold'&&(rot===0||rot===180);
+ const isFold3d=d.type==='fold';
  const stage=$('stage');const availW=Math.max(220,stage.clientWidth-44),availH=Math.max(220,stage.clientHeight-64);
  const sizer=$('sizer'),model=$('fold-model'),el=$('device'),screen=$('screen'),left=$('fold-left');
  const bezelColor=/^#[0-9a-fA-F]{6}$/.test(cfg.settings.bezelColor||'')?cfg.settings.bezelColor:'#1c1c1f';
@@ -1602,10 +1602,11 @@ function renderDevice(angleOverride){
   const leftRotRad=leftRot*Math.PI/180;
   /* スケールは角度で変えない。bbox依存だと開閉中に大きさと縦位置が
      小刻みに上下する。全開サイズ基準で固定する */
-  const fitScale=cfg.zoom==='fit'?Math.min(availW/(g.totalW*1.04),availH/(g.panelH*1.14),1.6):Number(cfg.zoom)||1;
+  const land=rot===90||rot===270;
+  const fitScale=cfg.zoom==='fit'?(land?Math.min(availW/(g.panelH*1.14),availH/(g.totalW*1.04),1.6):Math.min(availW/(g.totalW*1.04),availH/(g.panelH*1.14),1.6)):Number(cfg.zoom)||1;
   const scale=fitScale;
   sizer.style.transition='none';
-  sizer.style.width=(g.totalW*scale)+'px';sizer.style.height=(g.panelH*scale)+'px';
+  sizer.style.width=((land?g.panelH:g.totalW)*scale)+'px';sizer.style.height=((land?g.totalW:g.panelH)*scale)+'px';
   model.style.width=g.totalW+'px';model.style.height=g.panelH+'px';
   model.style.marginLeft=(-g.totalW/2)+'px';model.style.marginTop=(-g.panelH/2)+'px';
   /* 姿勢: 開き具合でカメラ側の傾きを連続補間（θ=0/180で正面、途中はサイトの構図） */
@@ -1618,7 +1619,7 @@ function renderDevice(angleOverride){
   /* 投影した両パネルの外接矩形中心が常にモデル中心へ来るよう補正する（位置ずれ防止） */
   /* 参考実装と同じシルエット中心補正: 姿勢回転の前にモデル局所座標で
      -midpoint ずらす。外接矩形依存の補正は開閉中の上下動の原因なので使わない。 */
-  model.style.transform='scale('+fitScale+') rotateX('+pitch+'deg) rotateY('+yaw+'deg) rotateZ('+(roll+(rot===180?180:0))+'deg) translateX('+(-midpoint)+'px)';
+  model.style.transform='scale('+fitScale+') rotateZ('+(rot===90?-90:rot===270?90:rot===180?180:0)+'deg) rotateX('+pitch+'deg) rotateY('+yaw+'deg) rotateZ('+roll+'deg) translateX('+(-midpoint)+'px)';
   const shadow=$('fold-shadow');shadow.style.display='block';
   shadow.style.width=((g.panelW*(1+Math.abs(Math.cos(leftRotRad)))+depth)*scale)+'px';
   layoutHingeSpine(g,leftRot);
@@ -1744,6 +1745,7 @@ function renderDevice(angleOverride){
  screen.style.width=ow+'px';screen.style.height=oh+'px';
  screen.style.borderRadius='';screen.style.clipPath='none';screen.style.transform='';
  const guest=$('guest-layer');guestDisplay=null;
+ guest.querySelectorAll(':scope>*').forEach(ch=>{if(ch.id!=='camera'){ch.style.width='';ch.style.height='';ch.style.left='';ch.style.top='';ch.style.transform='';}});
  guest.style.transition='width .45s cubic-bezier(.32,.72,.24,1),height .45s cubic-bezier(.32,.72,.24,1),transform .45s cubic-bezier(.32,.72,.24,1)';guest.style.filter='';guest.style.clipPath='none';guest.style.opacity='';
  $('fold-crease').style.display='none';$('fold-touch').style.display='none';
  guest.style.width=d.width+'px';guest.style.height=d.height+'px';setGuestPad(0,d.height);
@@ -2095,6 +2097,16 @@ function layoutGuest(d,g,angle,mainY,subX,subY,fitScale){
  guest.style.transition='none';
  guest.style.opacity=fade.opacity<0.999?fade.opacity.toFixed(3):'';
  guest.style.transform=transform;
+ /* 本体回転分だけ中身を戻して正立させる（カメラは配置側で回転済み） */
+ const rot=d.rotation||0,gw=parseFloat(guest.style.width)||disp.width,gh=parseFloat(guest.style.height)||disp.height;
+ guest.querySelectorAll(':scope>*').forEach(ch=>{
+  if(ch.id==='camera')return;
+  if(rot===90||rot===270){ch.style.width=gh+'px';ch.style.height=gw+'px';
+   ch.style.left=((gw-gh)/2)+'px';ch.style.top=((gh-gw)/2)+'px';
+   ch.style.transform='rotate('+(rot===90?90:-90)+'deg)';}
+  else if(rot===180){ch.style.width='';ch.style.height='';ch.style.left='';ch.style.top='';ch.style.transform='rotate(180deg)';}
+  else{ch.style.width='';ch.style.height='';ch.style.left='';ch.style.top='';ch.style.transform='';}
+ });
 }
 function osFrames(){
  return [{el:$('os-frame'),kind:device().type==='fold'?foldActiveFor(cfg.settings.hingeAngle==null?180:cfg.settings.hingeAngle):'main'}];
@@ -2980,6 +2992,8 @@ function bindPanel(){
      const c=defaultConfig();
      c.custom=Object.assign(structuredClone(DEFAULT_CUSTOM),x,{id:'custom'});
      c.custom.cameraX=clamp(c.custom.cameraX==null?0:c.custom.cameraX,-160,160);
+     if(x.bezelColor)c.settings.bezelColor=x.bezelColor;
+     if(x.navButtons)c.settings.navButtons=Object.assign({show:false,order:'back-home-recents'},x.navButtons);
      c.deviceId='custom';c.storage.profile=id;
      const m={id,name:x.name+'（'+x.model+'）',cfg:c};
      store.machines.push(m);
@@ -3082,7 +3096,7 @@ $('hinge-angle').onchange=e=>{setHinge(Number(e.target.value),true);sendDeviceTh
  $('fold-hinge-gap').oninput=e=>{cfg.custom.hingeGap=clamp(Number(e.target.value),0,28);saveCfg();syncFoldUi();renderDevice();sendDevice();};
  document.querySelectorAll('[data-posture]').forEach(b=>b.onclick=()=>{
   animateHinge(b.dataset.posture==='closed'?0:b.dataset.posture==='half'?90:180);});
- function readCustomConfig(){return {id:'custom',name:$('c-name').value||'カスタム機種',maker:$('c-maker').value||'Paa',model:$('c-model').value.trim()||'PAA-CUSTOM',type:$('c-type').value,
+ function readCustomConfig(){return Object.assign({},cfg.custom,{id:'custom',name:$('c-name').value||'カスタム機種',maker:$('c-maker').value||'Paa',model:$('c-model').value.trim()||'PAA-CUSTOM',type:$('c-type').value,
    width:clamp($('c-width').value,160,3840),height:clamp($('c-height').value,160,3840),
    dpr:clamp($('c-dpr').value,1,4),refreshRate:clamp($('c-refresh').value,30,240),
    radius:clamp($('c-radius').value,0,90),bezel:clamp($('c-bezel').value,0,40),camera:$('c-camera').value,
@@ -3098,7 +3112,7 @@ $('hinge-angle').onchange=e=>{setHinge(Number(e.target.value),true);sendDeviceTh
     show:$('btn-'+k+'-show').checked,side:$('btn-'+k+'-side').value,
     pos:clamp($('btn-'+k+'-pos').value,0,95),len:clamp($('btn-'+k+'-len').value,24,220)}])),
    thickness:clamp($('c-thickness').value,4,44),hingeGap:clamp($('c-hinge-gap').value,0,28),
-   foldDisplays:{main:readFoldDisplay('fm'),sub:readFoldDisplay('fs')}};}
+   foldDisplays:{main:readFoldDisplay('fm'),sub:readFoldDisplay('fs')}});}
  /* 構成編集は保存ボタンなしで即反映・即保存 */
  let customApplyTimer=null;
  function applyCustomRealtime(){
