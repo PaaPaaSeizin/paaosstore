@@ -310,7 +310,10 @@ UPINFO.json の delivery.versions に全バージョンを並べ、PaaEmuは自�
       <div>
         <label>上ベゼル(px) <input id="pm-bezel-top" type="number" value="11"></label>
         <label>下ベゼル(px) <input id="pm-bezel-bottom" type="number" value="11"></label>
+        <label>ベゼルの色 <input id="pm-bezel-color" type="color" value="#1c1c1f"></label>
       </div>
+      <div><label><input type="checkbox" id="pm-nav-show"> 下ベゼルに3ボタン（戻る・ホーム・履歴）</label>
+        <label>並び順 <select id="pm-nav-order"><option value="back-home-recents">戻る・ホーム・履歴</option><option value="recents-home-back">履歴・ホーム・戻る</option></select></label></div>
       <div><label><input type="checkbox" id="pm-btn-power-show" checked> 電源ボタンを表示</label>
         <label>電源 側 <select id="pm-btn-power-side"><option value="left">左</option><option value="right" selected>右</option><option value="top">上</option><option value="bottom">下</option></select></label>
         <label>電源 位置(%) <input id="pm-btn-power-pos" type="number" value="36"></label>
@@ -1195,6 +1198,9 @@ UPINFO.json の delivery.versions に全バージョンを並べ、PaaEmuは自�
         $('pm-thickness').value=p.thickness==null?18:p.thickness;
         $('pm-hinge-gap').value=p.hingeGap==null?6:p.hingeGap;
         fillButtons(p.buttons);
+        $('pm-bezel-color').value=/^#[0-9a-fA-F]{6}$/.test(p.bezelColor||'')?p.bezelColor:'#1c1c1f';
+        $('pm-nav-show').checked=!!(p.navButtons&&p.navButtons.show);
+        $('pm-nav-order').value=(p.navButtons&&p.navButtons.order)||'back-home-recents';
         syncFoldFields();
       }
       $('pm-type').addEventListener('change',syncFoldFields);
@@ -1214,6 +1220,10 @@ UPINFO.json の delivery.versions に全バージョンを並べ、PaaEmuは自�
               dev=cfg.custom||null;
             }
             if(data.machineName&&dev&&!dev.name)dev.name=data.machineName;
+            if(dev&&cfg.settings){
+              if(cfg.settings.bezelColor)dev.bezelColor=cfg.settings.bezelColor;
+              if(cfg.settings.navButtons)dev.navButtons=cfg.settings.navButtons;
+            }
           }else if(data&&data.config&&data.config.custom){
             dev=data.config.custom;
           }else if(data&&data.custom&&data.custom.width){
@@ -1282,6 +1292,8 @@ UPINFO.json の delivery.versions に全バージョンを並べ、PaaEmuは自�
           cpu:$('pm-cpu').value,cores:+$('pm-cores').value,clock:+$('pm-clock').value,gpu:$('pm-gpu').value,
           ramGB:+$('pm-ram').value,storageGB:+$('pm-storage').value,batteryMah:+$('pm-battery').value,
           network:$('pm-network').value,buttons:readButtons(),
+          bezelColor:$('pm-bezel-color').value,
+          navButtons:{show:$('pm-nav-show').checked,order:$('pm-nav-order').value},
           safe:Object.assign({},p.safe||{},{top:+$('pm-safe-top').value,bottom:+$('pm-safe-bottom').value})});
         if(p.safe.right==null)p.safe.right=0;
         if(p.safe.left==null)p.safe.left=0;
