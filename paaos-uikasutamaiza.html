@@ -274,10 +274,10 @@ pre.cssout{
 var CUSTOMIZER_VERSION = '1.0.0';
 var PRESETS_URL = 'https://raw.githubusercontent.com/PaaPaaSeizin/paaosstore/main/presets/PRESETS.json';
 var FALLBACK_PRESETS = [
-  {model:'PAA-ENTRYPHONE',name:'エントリースマホ',maker:'Paa',type:'phone',width:360,height:800,dpr:2,dpi:320,radius:36,bezel:13,camera:'teardrop',safe:{top:0,right:0,bottom:0,left:0}},
-  {model:'PAA-MIDPHONE',name:'ミドルスマホ',maker:'Paa',type:'phone',width:412,height:915,dpr:2.5,dpi:420,radius:44,bezel:11,camera:'punch',safe:{top:0,right:0,bottom:0,left:0}},
+  {model:'PAA-ENTRYPHONE',name:'エントリースマホ',maker:'Paa',type:'phone',width:360,height:800,dpr:2,dpi:320,radius:36,bezel:13,camera:'teardrop',cameraPos:'center',cameraSize:20,cameraOffset:12,cameraX:0,safe:{top:0,right:0,bottom:0,left:0}},
+  {model:'PAA-MIDPHONE',name:'ミドルスマホ',maker:'Paa',type:'phone',width:412,height:915,dpr:2.5,dpi:420,radius:44,bezel:11,camera:'punch',cameraPos:'center',cameraSize:20,cameraOffset:12,cameraX:0,safe:{top:0,right:0,bottom:0,left:0}},
   {model:'PAA-P-190',name:'PaaPhone 1 Ultra',maker:'Paa',type:'phone',width:412,height:951,dpr:3,dpi:420,radius:44,bezel:7,camera:'punch',cameraPos:'left',cameraSize:20,cameraOffset:18,cameraX:-14,safe:{top:0,right:0,bottom:0,left:0}},
-  {model:'PAA-HIGHTABLET',name:'ハイエンドタブレット',maker:'Paa',type:'tablet',width:820,height:1180,dpr:2,dpi:264,radius:30,bezel:12,camera:'none',safe:{top:0,right:0,bottom:0,left:0}},
+  {model:'PAA-HIGHTABLET',name:'ハイエンドタブレット',maker:'Paa',type:'tablet',width:820,height:1180,dpr:2,dpi:264,radius:30,bezel:12,camera:'none',cameraPos:'center',cameraSize:20,cameraOffset:12,cameraX:0,safe:{top:0,right:0,bottom:0,left:0}},
   {model:'PAA-FOLD',name:'折りたたみ',maker:'Paa',type:'fold',width:768,height:882,dpr:2.5,dpi:420,radius:28,bezel:10,thickness:18,hingeGap:6,camera:'punch',cameraPos:'center',cameraSize:20,cameraOffset:12,cameraX:0,safe:{top:0,right:0,bottom:0,left:0},
    foldDisplays:{main:{width:768,height:882,dpi:420,refreshRate:120,radius:28,bezel:10,camera:'punch',cameraPos:'center',cameraSize:20,cameraOffset:12,cameraX:0},
                  sub:{width:384,height:882,dpi:420,refreshRate:120,radius:36,bezel:10,camera:'punch',cameraPos:'center',cameraSize:16,cameraOffset:12,cameraX:0}}},
@@ -308,7 +308,7 @@ var GROUPS = [
  {id:'quick',name:'クイックパネル',open:true,note:'上からスライドするパネル。内容上余白でカメラ・ステータスバーとの干渉を逃がせます。',params:[
   P('qpInset','左右インセット',0,0,80), P('qpTopOffset','上オフセット',0,-40,80),
   P('qpContentTop','内容上余白',44,0,160),
-  P('qpPadX','左右padding',20,0,80), P('qpPadBottom','下padding',20,0,80),
+  P('qpPadX','左右padding',20,0,80), P('qpPadBottom','下padding',14,0,80),
   P('qpRadius','下角丸',28,0,60),
   P('qpBgAlpha','背景の濃さ',.96,0,1,.01,''), P('qpBlur','背景ぼかし',20,0,50),
   P('qpMaxH','最大高さ',82,30,100,1,'%'),
@@ -337,7 +337,7 @@ var GROUPS = [
   P('dockW','幅（最大）',440,220,900,2), P('dockMargin','左右最小余白',16,0,80),
   P('dockH','高さ',76,48,130), P('dockBottom','下位置',20,0,90),
   P('dockX','Xオフセット',0,-120,120), P('dockRadius','角丸',28,0,48),
-  P('dockPadX','横padding',10,0,48), P('dockGap','アイテム間隔（0=自動）',0,0,40),
+  P('dockPadX','横padding',14,0,48), P('dockGap','アイテム間隔（0=自動）',0,0,40),
   P('dockItem','アイテムサイズ',52,32,84), P('dockItemRadius','アイテム角丸',14,0,32),
   P('dockItemFont','アイテム文字',26,14,48),
   P('dockBgAlpha','背景の濃さ',.2,0,.95,.01,''), P('dockBlur','背景ぼかし',25,0,50),
@@ -372,7 +372,7 @@ var GROUPS = [
   P('lkSliderY','スライダー Yオフセット',0,-160,120), P('lkSliderRadius','スライダー角丸',30,0,60),
   P('lkHandle','ハンドルサイズ',50,28,90), P('lkTrackFont','トラック文字',14,9,24,.5),
   P('lkPadTop','padding 上',84,0,260), P('lkPadBottom','padding 下',56,0,260),
-  P('lkPadSide','padding 左右',20,0,100)
+  P('lkPadSide','padding 左右',24,0,100)
  ]},
  {id:'window',name:'ウィンドウ',params:[
   P('winRadius','アプリウィンドウ角丸',43,0,70)
@@ -415,8 +415,21 @@ function toast(msg){
 }
 function fmtNum(v){ return (Math.round(v*100)/100).toString(); }
 /* ---------- 差分CSS生成（変更した項目だけ出す） ---------- */
-function buildCSS(v,scope){
+function densityOf(disp){
+  /* OSブリッジ layout.metrics と同じ式。密度で拡大される既定値に対し、
+     カスタマイザーの数値は密度1基準として換算する */
+  var d=state.device||{}; disp=disp||activeDevice()||{};
+  var type=d.type||disp.type||'phone';
+  var dpi=disp.dpi||d.dpi||(type==='tablet'?264:(type==='tv'||type==='desktop')?160:420);
+  var baseDpi=type==='tablet'?264:(type==='tv'||type==='desktop')?160:type==='watch'?320:420;
+  var density=Math.max(0.72,Math.min(1.45,dpi/baseDpi));
+  var w=disp.width||412,h=disp.height||915;
+  if(w<300||h<340) density=Math.max(0.42,density*Math.min(w/360,h/640+0.25));
+  return density;
+}
+function buildCSS(v,scope,disp){
   v = v || state.values;
+  var density=densityOf(disp);
   var P0=(scope?'html[data-paa-fold-display="'+scope+'"] ':'html ')+'body #device ';
   var rules=[];
   function ch(id){ return v[id]!==PARAMS[id].def; }
@@ -426,12 +439,13 @@ function buildCSS(v,scope){
     rules.push(P0+sel+'{'+keys.map(function(k){return k+':'+props[k]+' !important';}).join(';')+'}');
   }
   function px(id){ return fmtNum(v[id])+'px'; }
+  function dpx(id){ return fmtNum(v[id]*density)+'px'; } /* 密度換算（ブリッジ既定値が密度倍のため） */
   function only(id,val){ return ch(id)?val:null; }
 
   /* ステータスバー */
   rule('#status-bar',{
-    'height':only('sbH',px('sbH')), 'top':only('sbTop',px('sbTop')),
-    'padding-left':only('sbPadL',px('sbPadL')), 'padding-right':only('sbPadR',px('sbPadR')),
+    'height':only('sbH','calc('+px('sbH')+' + var(--paa-safe-top,0px))'), 'top':only('sbTop',px('sbTop')),
+    'padding-left':only('sbPadL','max('+px('sbPadL')+',var(--paa-safe-left,0px))'), 'padding-right':only('sbPadR','max('+px('sbPadR')+',var(--paa-safe-right,0px))'),
     'font-size':only('sbFont',px('sbFont')), 'font-weight':only('sbWeight',String(v.sbWeight)),
     'letter-spacing':only('sbLS',px('sbLS')),
     'left':only('sbMarginX',px('sbMarginX')), 'right':only('sbMarginX',px('sbMarginX')),
@@ -457,12 +471,12 @@ function buildCSS(v,scope){
 
   /* アイコン */
   rule('.app-icon',{
-    'width':only('icCellW',px('icCellW')), 'height':only('icCellH',px('icCellH')),
+    'width':only('icCellW',dpx('icCellW')), 'height':only('icCellH',dpx('icCellH')),
     'translate':(ch('icGridX')||ch('icGridY'))?px('icGridX')+' '+px('icGridY'):null
   });
   rule('.app-icon .icon-box',{
-    'width':only('icBox',px('icBox')), 'height':only('icBox',px('icBox')),
-    'font-size':only('icGlyph',px('icGlyph')), 'border-radius':only('icRadius',px('icRadius'))
+    'width':only('icBox',dpx('icBox')), 'height':only('icBox',dpx('icBox')),
+    'font-size':only('icGlyph',dpx('icGlyph')), 'border-radius':only('icRadius',px('icRadius'))
   });
   rule('.app-icon .icon-label',{
     'font-size':only('icLabel',px('icLabel')), 'margin-top':only('icLabelGap',px('icLabelGap')),
@@ -472,7 +486,7 @@ function buildCSS(v,scope){
   /* Dock */
   rule('#dock',{
     'width':(ch('dockW')||ch('dockMargin'))?'min('+px('dockW')+',calc(100% - '+fmtNum(v.dockMargin*2)+'px))':null,
-    'height':only('dockH',px('dockH')), 'bottom':only('dockBottom',px('dockBottom')),
+    'height':only('dockH',dpx('dockH')), 'bottom':only('dockBottom','calc('+dpx('dockBottom')+' + var(--paa-safe-bottom,0px))'),
     'translate':only('dockX',px('dockX')+' 0px'),
     'border-radius':only('dockRadius',px('dockRadius')),
     'padding-left':only('dockPadX',px('dockPadX')), 'padding-right':only('dockPadX',px('dockPadX')),
@@ -500,8 +514,8 @@ function buildCSS(v,scope){
     'left':only('qpInset',px('qpInset')), 'right':only('qpInset',px('qpInset')),
     'width':only('qpInset','auto'),
     'top':only('qpTopOffset',fmtNum(-160+v.qpTopOffset)+'px'),
-    'padding-top':only('qpContentTop',fmtNum(160+v.qpContentTop)+'px'),
-    'padding-left':only('qpPadX',px('qpPadX')), 'padding-right':only('qpPadX',px('qpPadX')),
+    'padding-top':only('qpContentTop','calc('+fmtNum(160+v.qpContentTop)+'px + var(--paa-safe-top,0px))'),
+    'padding-left':only('qpPadX','max('+px('qpPadX')+',var(--paa-safe-left,0px))'), 'padding-right':only('qpPadX','max('+px('qpPadX')+',var(--paa-safe-right,0px))'),
     'padding-bottom':only('qpPadBottom',px('qpPadBottom')),
     'border-radius':only('qpRadius','0 0 '+px('qpRadius')+' '+px('qpRadius')),
     'background':only('qpBgAlpha','rgba(22,22,24,'+fmtNum(v.qpBgAlpha)+')'),
@@ -517,9 +531,9 @@ function buildCSS(v,scope){
     'margin-left':only('qpGridMaxW','auto'), 'margin-right':only('qpGridMaxW','auto')
   });
   rule('.quick-icon',{
-    'width':only('qpTile',px('qpTile')), 'height':only('qpTile',px('qpTile')),
+    'width':only('qpTile',dpx('qpTile')), 'height':only('qpTile',dpx('qpTile')),
     'border-radius':only('qpTileRadius',fmtNum(v.qpTileRadius)+'%'),
-    'font-size':only('qpTileFont',px('qpTileFont'))
+    'font-size':only('qpTileFont',dpx('qpTileFont'))
   });
   rule('.quick-item',{'gap':only('qpLabelGap',px('qpLabelGap'))});
   rule('.quick-item span',{
@@ -539,7 +553,7 @@ function buildCSS(v,scope){
 
   /* 通知パネル */
   rule('#notification-panel',{
-    'padding-top':only('npContentTop',fmtNum(160+v.npContentTop)+'px'),
+    'padding-top':only('npContentTop','calc('+fmtNum(160+v.npContentTop)+'px + var(--paa-safe-top,0px))'),
     'padding-left':only('npPadX',px('npPadX')), 'padding-right':only('npPadX',px('npPadX')),
     'max-height':only('npMaxH','calc('+fmtNum(v.npMaxH)+'dvh + 160px)')
   });
@@ -576,8 +590,8 @@ function buildCSS(v,scope){
 
   /* ロック画面 */
   rule('#lock-screen',{
-    'padding-top':only('lkPadTop',px('lkPadTop')),
-    'padding-bottom':only('lkPadBottom',px('lkPadBottom')),
+    'padding-top':only('lkPadTop','calc('+px('lkPadTop')+' + var(--paa-safe-top,0px))'),
+    'padding-bottom':only('lkPadBottom','calc('+px('lkPadBottom')+' + var(--paa-safe-bottom,0px))'),
     'padding-left':only('lkPadSide',px('lkPadSide')),
     'padding-right':only('lkPadSide',px('lkPadSide'))
   });
@@ -595,10 +609,17 @@ function buildCSS(v,scope){
   });
   rule('#slider-track',{'font-size':only('lkTrackFont',px('lkTrackFont'))});
 
-  /* ウィンドウ */
+  /* ウィンドウ角丸: 開く目標・閉じる終点・最小化・ドラッグ・スイッチャー全部に反映する。
+     OS側JSは --paa-win-radius を読む。旧OS向けにCSSでも全状態を上書きする */
   if(ch('winRadius')){
-    rules.push(P0.trim()+'{--paa-radius:'+px('winRadius')+' !important}');
-    rule('.window.active',{'border-radius':px('winRadius')});
+    var wr=px('winRadius');
+    rules.push('html{--paa-win-radius:'+wr+' !important;--paa-win-radius-flat:'+wr+' !important}');
+    rules.push(P0.trim()+'{--paa-win-radius:'+wr+' !important;--paa-win-radius-flat:'+wr+' !important}');
+    rule('.window',{'border-radius':'calc('+wr+' * 4.65)'});
+    rule('.window.active',{'border-radius':wr});
+    rule('.window.minimized',{'border-radius':'calc('+wr+' * 4.65)'});
+    rule('.window.active.flatten-radius',{'border-radius':wr});
+    rule('.switcher-card',{'border-radius':'calc('+wr+' * 0.65)'});
   }
   return rules.join('\n');
 }
@@ -612,17 +633,28 @@ function normalizeDevice(d){
   o.radius=(o.radius==null?44:+o.radius); o.bezel=(o.bezel==null?10:+o.bezel);
   o.camera=o.camera||'punch';
   o.cameraPos=o.cameraPos||'center';
-  o.cameraSize=(o.cameraSize==null?24:+o.cameraSize);
-  o.cameraOffset=(o.cameraOffset==null?12:+o.cameraOffset);
-  o.cameraX=(o.cameraX==null?0:+o.cameraX);
+  /* PaaEmuと同じ既定・範囲: 大きさ20(8-60) / 上距離12(0-60) / 横微調整0(±160) */
+  o.cameraSize=Math.max(8,Math.min(60,o.cameraSize==null?20:+o.cameraSize));
+  o.cameraOffset=Math.max(0,Math.min(60,o.cameraOffset==null?12:+o.cameraOffset));
+  o.cameraX=Math.max(-160,Math.min(160,o.cameraX==null?0:+o.cameraX));
+  o.bezelTop=Math.max(0,Math.min(90,o.bezelTop==null?o.bezel:+o.bezelTop));
+  o.bezelBottom=Math.max(0,Math.min(90,o.bezelBottom==null?o.bezel:+o.bezelBottom));
   o.safe=o.safe||{top:0,right:0,bottom:0,left:0};
+  ['top','right','bottom','left'].forEach(function(k){ o.safe[k]=Math.max(0,Math.min(80,+o.safe[k]||0)); });
   o.thickness=(o.thickness==null?18:Math.max(4,Math.min(44,+o.thickness)));
   o.hingeGap=(o.hingeGap==null?6:Math.max(0,Math.min(28,+o.hingeGap)));
   if(o.type==='fold'){
     var fd=o.foldDisplays||{};
     o.foldDisplays={
-      main:Object.assign({width:o.width,height:o.height,dpi:o.dpi,refreshRate:120,radius:o.radius,bezel:o.bezel,camera:o.camera,cameraPos:o.cameraPos,cameraSize:o.cameraSize,cameraOffset:o.cameraOffset,cameraX:o.cameraX},fd.main||{}),
-      sub:Object.assign({width:Math.round(o.width/2),height:o.height,dpi:o.dpi,refreshRate:120,radius:36,bezel:o.bezel,camera:'punch',cameraPos:'center',cameraSize:16,cameraOffset:12,cameraX:0},fd.sub||{})};
+      main:Object.assign({width:o.width,height:o.height,dpi:o.dpi,refreshRate:120,radius:o.radius,bezel:o.bezel,bezelTop:o.bezelTop,bezelBottom:o.bezelBottom,camera:o.camera,cameraPos:o.cameraPos,cameraSize:o.cameraSize,cameraOffset:o.cameraOffset,cameraX:o.cameraX},fd.main||{}),
+      sub:Object.assign({width:Math.round(o.width/2),height:o.height,dpi:o.dpi,refreshRate:120,radius:36,bezel:o.bezel,bezelTop:o.bezel,bezelBottom:o.bezel,camera:'punch',cameraPos:'center',cameraSize:16,cameraOffset:12,cameraX:0},fd.sub||{})};
+    ['main','sub'].forEach(function(k){ var f=o.foldDisplays[k];
+      f.cameraSize=Math.max(8,Math.min(60,f.cameraSize==null?20:+f.cameraSize));
+      f.cameraOffset=Math.max(0,Math.min(60,f.cameraOffset==null?12:+f.cameraOffset));
+      f.cameraX=Math.max(-160,Math.min(160,f.cameraX==null?0:+f.cameraX));
+      f.bezelTop=Math.max(0,Math.min(90,f.bezelTop==null?(f.bezel==null?o.bezel:f.bezel):+f.bezelTop));
+      f.bezelBottom=Math.max(0,Math.min(90,f.bezelBottom==null?(f.bezel==null?o.bezel:f.bezel):+f.bezelBottom));
+    });
   }
   return o;
 }
@@ -653,18 +685,28 @@ function deviceDims(){
   var d=activeDevice();
   return state.rotated?{w:d.height,h:d.width}:{w:d.width,h:d.height};
 }
-/* カメラ矩形（画面座標系）。中心X: left=32 / center=50% / right=w-32、+cameraX */
+/* カメラ矩形（画面座標系）。PaaEmuの camShape/camCenter と同じ換算:
+   中心X = 幅×(left:0.14 / center:0.5 / right:0.86) + cameraX(±160)
+   大きさ size(8-60): punch=size² / teardrop=1.6×1.35 / island=6.1×1.7 /
+   notch=8.4×1.4（上端） / bezel=size²で上ベゼル中央 */
 function cameraRect(){
   var d=activeDevice(), dim=deviceDims();
   if(!d||d.camera==='none') return null;
-  var size=d.cameraSize;
-  var cx=(d.cameraPos==='left'?32:d.cameraPos==='right'?dim.w-32:dim.w/2)+d.cameraX;
-  var w,h,top;
-  if(d.camera==='punch'){ w=size; h=size; top=d.cameraOffset; }
-  else if(d.camera==='island'){ w=Math.round(size*3.4); h=size; top=d.cameraOffset; }
-  else if(d.camera==='notch'){ w=Math.max(90,Math.round(size*4.2)); h=size; top=0; }
-  else if(d.camera==='teardrop'){ w=Math.round(size*1.5); h=Math.round(size*.85); top=0; }
-  else { w=size; h=size; top=d.cameraOffset; }
+  var size=Math.max(8,Math.min(60,d.cameraSize==null?20:d.cameraSize));
+  var off=Math.max(0,Math.min(60,d.cameraOffset==null?12:d.cameraOffset));
+  var camX=Math.max(-160,Math.min(160,d.cameraX==null?0:d.cameraX));
+  var frac=d.cameraPos==='left'?0.14:d.cameraPos==='right'?0.86:0.5;
+  var w=size,h=size,top=off;
+  if(d.camera==='teardrop'){ w=Math.round(size*1.6); h=Math.round(size*1.35); top=0; }
+  else if(d.camera==='island'){ w=Math.round(size*6.1); h=Math.round(size*1.7); }
+  else if(d.camera==='notch'){ w=Math.round(size*8.4); h=Math.round(size*1.4); top=0; }
+  else if(d.camera==='bezel'){ top=-Math.round(((d.bezelTop==null?d.bezel:d.bezelTop)/2)+size/2); }
+  if(state.rotated){
+    /* PaaEmu rot90: 左辺中央寄り。見た目の矩形は幅h×高さw */
+    var cy=dim.w*frac+camX;
+    return {x:top,y:cy-w/2,w:h,h:w,cx:top+h/2,cy:cy};
+  }
+  var cx=dim.w*frac+camX;
   return {x:cx-w/2,y:top,w:w,h:h,cx:cx,cy:top+h/2};
 }
 function renderFrame(){
@@ -672,12 +714,13 @@ function renderFrame(){
   var dim=deviceDims();
   var frame=document.getElementById('frame'), screen=document.getElementById('screen');
   var bezel=d.bezel;
+  var bezelTop=(d.bezelTop==null?bezel:d.bezelTop), bezelBottom=(d.bezelBottom==null?bezel:d.bezelBottom);
   frame.style.width=(dim.w+bezel*2)+'px';
-  frame.style.height=(dim.h+bezel*2)+'px';
+  frame.style.height=(dim.h+bezelTop+bezelBottom)+'px';
   frame.style.borderRadius=(d.radius+bezel)+'px';
   var th=(state.device&&state.device.thickness)||18;
   frame.style.boxShadow='0 '+(th*0.7)+'px '+(th*1.6)+'px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.14)';
-  frame.style.padding=bezel+'px';
+  frame.style.padding=bezelTop+'px '+bezel+'px '+bezelBottom+'px';
   screen.style.width=dim.w+'px'; screen.style.height=dim.h+'px';
   screen.style.borderRadius=d.radius+'px';
   var cam=document.getElementById('camera'), r=cameraRect();
@@ -685,8 +728,10 @@ function renderFrame(){
     cam.style.display='block';
     cam.style.left=r.x+'px'; cam.style.top=r.y+'px';
     cam.style.width=r.w+'px'; cam.style.height=r.h+'px';
-    cam.style.borderRadius=(d.camera==='teardrop')?'0 0 50% 50% / 0 0 100% 100%'
-      :(d.camera==='notch')?'0 0 14px 14px':'999px';
+    cam.style.clipPath=(d.camera==='teardrop'&&!state.rotated)
+      ?'path("M0 0 H'+r.w+' C'+r.w+' '+Math.round(r.h*.55)+' '+Math.round(r.w*.78)+' '+r.h+' '+Math.round(r.w/2)+' '+r.h+' C'+Math.round(r.w*.22)+' '+r.h+' 0 '+Math.round(r.h*.55)+' 0 0 Z")':'none';
+    cam.style.borderRadius=(d.camera==='teardrop')?'0'
+      :(d.camera==='notch')?'0 0 20px 20px':'999px';
   } else cam.style.display='none';
   /* ガイド */
   var gs=document.getElementById('g-status'), ga=document.getElementById('g-avoid');
@@ -700,7 +745,7 @@ function renderFrame(){
   document.getElementById('dev-name').textContent=d.name+'（'+d.model+'）'+(isFold()?(state.foldDisplay==='sub'?' サブ画面':' メイン画面'):'')+(state.rotated?' 横向き':'');
   document.getElementById('dev-spec').textContent=
     dim.w+'×'+dim.h+' / 角丸'+d.radius+' / ベゼル'+d.bezel+' / '+d.dpi+'dpi / カメラ:'+
-    ({none:'なし',punch:'パンチホール',teardrop:'しずく',notch:'ノッチ',island:'アイランド'}[d.camera]||d.camera)+
+    ({none:'なし',punch:'パンチホール',teardrop:'しずく',notch:'ノッチ',island:'アイランド',bezel:'ベゼル内カメラ'}[d.camera]||d.camera)+
     (d.camera!=='none'?' '+d.cameraPos+' '+d.cameraSize+'px 上'+d.cameraOffset+'px':'')+
     (isFold()?' / 厚み'+((state.device&&state.device.thickness)||18)+'px ヒンジ'+((state.device&&state.device.hingeGap)||6)+'px':'');
   fitStage();
@@ -709,7 +754,7 @@ function renderFrame(){
 function fitStage(){
   var d=activeDevice(); if(!d) return;
   var dim=deviceDims();
-  var fw=dim.w+d.bezel*2, fh=dim.h+d.bezel*2;
+  var fw=dim.w+d.bezel*2, fh=dim.h+(d.bezelTop==null?d.bezel:d.bezelTop)+(d.bezelBottom==null?d.bezel:d.bezelBottom);
   var scale;
   if(state.zoom==='fit'){
     var stage=document.getElementById('stage');
@@ -776,7 +821,8 @@ function buildControls(){
     b.addEventListener('click',function(){ setFoldDisplay(b.dataset.foldDisplay); });});
   var devFields=[
     ['width','幅',160,1600],['height','高さ',160,2000],['radius','角丸',0,90],
-    ['bezel','ベゼル',0,40],['dpi','DPI',120,640],
+    ['bezel','ベゼル',0,40],['bezelTop','上ベゼル',0,90],['bezelBottom','下ベゼル',0,90],
+    ['safeTop','上セーフエリア',0,80],['safeBottom','下セーフエリア',0,80],['dpi','DPI',120,640],
     ['thickness','本体の厚み',4,44],['hingeGap','ヒンジ幅',0,28]
   ];
   var fr=el('<div class="frow"></div>');
@@ -786,9 +832,9 @@ function buildControls(){
   });
   b1.appendChild(fr);
   var fr2=el('<div class="frow"></div>');
-  fr2.appendChild(el('<label>カメラ形状<select id="dev-camera"><option value="none">なし</option><option value="punch">パンチホール</option><option value="teardrop">しずく</option><option value="notch">ノッチ</option><option value="island">アイランド</option></select></label>'));
+  fr2.appendChild(el('<label>カメラ形状<select id="dev-camera"><option value="none">なし</option><option value="punch">パンチホール</option><option value="teardrop">しずく</option><option value="notch">ノッチ</option><option value="island">アイランド</option><option value="bezel">ベゼル内カメラ</option></select></label>'));
   fr2.appendChild(el('<label>カメラ位置<select id="dev-cameraPos"><option value="left">左</option><option value="center">中央</option><option value="right">右</option></select></label>'));
-  [['cameraSize','大きさ',8,60],['cameraOffset','上からの距離',0,80],['cameraX','横微調整',-80,80]].forEach(function(f){
+  [['cameraSize','大きさ',8,60],['cameraOffset','上からの距離',0,60],['cameraX','横微調整',-160,160]].forEach(function(f){
     fr2.appendChild(el('<label>'+f[1]+'<input type="number" id="dev-'+f[0]+'" min="'+f[2]+'" max="'+f[3]+'"></label>'));
   });
   b1.appendChild(fr2);
@@ -940,7 +986,7 @@ function refreshBadges(){
   var note=document.getElementById('changed-note');
   if(note) note.textContent='変更項目: '+total+'件（変更した項目だけが差分CSSとして埋め込まれます）';
   var out=document.getElementById('css-out');
-  if(out){ var css=buildCSS(); out.textContent=css||'/* 変更すると差分CSSがここに表示されます */'; }
+  if(out){ var css=buildCSSAll(); out.textContent=css||'/* 変更すると差分CSSがここに表示されます */'; }
 }
 function refreshAllControls(){
   Object.keys(PARAMS).forEach(syncRow);
@@ -950,9 +996,12 @@ function refreshAllControls(){
 /* ---------- 機種フィールド ---------- */
 function syncDeviceFields(){
   var d=activeDevice(); if(!d) return;
-  ['width','height','radius','bezel','dpi','cameraSize','cameraOffset','cameraX'].forEach(function(k){
-    var i=document.getElementById('dev-'+k); if(i&&document.activeElement!==i) i.value=d[k];
+  ['width','height','radius','bezel','bezelTop','bezelBottom','dpi','cameraSize','cameraOffset','cameraX'].forEach(function(k){
+    var i=document.getElementById('dev-'+k); if(i&&document.activeElement!==i) i.value=(d[k]==null?d.bezel:d[k]);
   });
+  var sf=(state.device&&state.device.safe)||{top:0,bottom:0};
+  var st=document.getElementById('dev-safeTop'); if(st&&document.activeElement!==st) st.value=sf.top||0;
+  var sb=document.getElementById('dev-safeBottom'); if(sb&&document.activeElement!==sb) sb.value=sf.bottom||0;
   ['thickness','hingeGap'].forEach(function(k){
     var i=document.getElementById('dev-'+k); if(i&&document.activeElement!==i&&state.device) i.value=state.device[k];
   });
@@ -960,11 +1009,15 @@ function syncDeviceFields(){
   var cp=document.getElementById('dev-cameraPos'); if(cp) cp.value=d.cameraPos;
 }
 function wireDeviceFields(){
-  ['width','height','radius','bezel','dpi','cameraSize','cameraOffset','cameraX','thickness','hingeGap'].forEach(function(k){
+  ['width','height','radius','bezel','bezelTop','bezelBottom','dpi','cameraSize','cameraOffset','cameraX','thickness','hingeGap','safeTop','safeBottom'].forEach(function(k){
     var i=document.getElementById('dev-'+k); if(!i) return;
     i.addEventListener('input',function(){
       var v=parseFloat(i.value); if(isNaN(v)||!state.device) return;
-      if((k==='thickness'||k==='hingeGap')) state.device[k]=v;
+      if(k==='safeTop'||k==='safeBottom'){
+        if(!state.device.safe) state.device.safe={top:0,right:0,bottom:0,left:0};
+        state.device.safe[k==='safeTop'?'top':'bottom']=Math.max(0,Math.min(80,v));
+      }
+      else if((k==='thickness'||k==='hingeGap')) state.device[k]=v;
       else if(isFold()&&state.device.foldDisplays[state.foldDisplay]) state.device.foldDisplays[state.foldDisplay][k]=v;
       else state.device[k]=v;
       markCustomPreset(); applyDevice();
@@ -998,9 +1051,14 @@ function helloDevice(){
     model:d.model,name:d.name,maker:d.maker,type:d.type,
     width:dim.w,height:dim.h,dpr:d.dpr,dpi:d.dpi,
     radius:d.radius,bezel:d.bezel,
+    bezelTop:(d.bezelTop==null?d.bezel:d.bezelTop),
+    bezelBottom:(d.bezelBottom==null?d.bezel:d.bezelBottom),
     camera:d.camera,cameraPos:d.cameraPos,cameraSize:d.cameraSize,
     cameraOffset:d.cameraOffset,cameraX:d.cameraX,
-    safe:d.safe||{top:0,right:0,bottom:0,left:0},
+    safe:(function(){ var sf=Object.assign({top:0,right:0,bottom:0,left:0},
+      (state.device&&state.device.safe)||{});
+      /* PaaEmu rot90 と同じ回転 */
+      return state.rotated?{top:sf.right,right:sf.bottom,bottom:sf.left,left:sf.top}:sf; })(),
     foldDisplays:state.device.foldDisplays||null,
     activeDisplay:isFold()?state.foldDisplay:null,
     face:isFold()?state.foldDisplay:null,
@@ -1024,8 +1082,15 @@ function applyDevice(){
   postToFrame({ns:'paa-emu',v:1,type:'device',device:helloDevice()});
 }
 function applyCSS(){
-  refreshBadges(); renderFrame();
+  refreshBadges();
+  if(state.guides) renderFrame(); else checkCollision();
   sendToOS({type:'css',css:isFold()?buildCSS(state.values,state.foldDisplay):buildCSS()});
+}
+function buildCSSAll(){
+  if(!isFold()) return buildCSS();
+  var map=foldParamsByDisplay(), fd=state.device.foldDisplays||{};
+  return [buildCSS(Object.assign(defaultValues(),map.main||{}),'main',fd.main),
+          buildCSS(Object.assign(defaultValues(),map.sub||{}),'sub',fd.sub)].filter(Boolean).join('\n');
 }
 function sendToOS(msg){
   msg.ns='paa-customizer';
@@ -1232,14 +1297,17 @@ function bridgeMain(){
     }catch(err){}
     setTimeout(reportRects,350);
   }
-  window.addEventListener('message',function(e){
-    var d=e.data; if(!d||d.ns!=='paa-customizer') return;
+  function onCustomizer(d){
+    if(!d||d.ns!=='paa-customizer') return;
     if(d.type==='css'){ style.textContent=d.css||''; setTimeout(reportRects,60); }
     else if(d.type==='select-mode'){ selectMode=!!d.on; if(!selectMode) outline(null); }
     else if(d.type==='size-mode'){ sizeMode=!!d.on; }
     else if(d.type==='screen'){ showScreen(d.name); }
     else if(d.type==='rects-request'){ reportRects(); }
-  });
+  }
+  window.addEventListener('message',function(e){ onCustomizer(e.data); });
+  /* OS側メッセージガードは親からの通信を止めてCustomEventで渡す */
+  window.addEventListener('paa-customizer',function(e){ onCustomizer(e.detail); });
   post({type:'bridge-ready'});
 }
 
@@ -1339,7 +1407,7 @@ window.addEventListener('message',function(e){
         storage:{mode:'virtual',rootName:'PaaOS UIカスタマイザー'},boot:true});
       /* boot直後に現在の調整と選択モードを送る */
       setTimeout(function(){
-        sendToOS({type:'css',css:buildCSS()});
+        applyCSS();
         sendToOS({type:'select-mode',on:state.selectMode});
         sendToOS({type:'size-mode',on:state.sizeMode});
         sendToOS({type:'rects-request'});
@@ -1352,7 +1420,7 @@ window.addEventListener('message',function(e){
   }
   if(d.ns==='paa-customizer'){
     if(d.type==='bridge-ready'){
-      sendToOS({type:'css',css:buildCSS()});
+      applyCSS();
       sendToOS({type:'select-mode',on:state.selectMode});
       sendToOS({type:'size-mode',on:state.sizeMode});
     } else if(d.type==='selected'){
@@ -1517,12 +1585,7 @@ function runtimeScript(){
 }
 function buildExportHTML(){
   var cfg=currentConfig();
-  var css;
-  if(isFold()){
-    var map=foldParamsByDisplay();
-    css=[buildCSS(Object.assign(defaultValues(),map.main||{}),'main'),
-         buildCSS(Object.assign(defaultValues(),map.sub||{}),'sub')].filter(Boolean).join('\n');
-  } else css=buildCSS();
+  var css=buildCSSAll();
   var embed=
     '<script type="application/json" id="paa-ui-custom-config">'+
       JSON.stringify(cfg).replace(/</g,'\\u003c')+'<\/script>\n'+
@@ -1553,7 +1616,7 @@ function saveConfig(){
   toast('設定JSONを保存しました');
 }
 function copyCSS(){
-  var css=buildCSS();
+  var css=buildCSSAll();
   if(!css){ toast('変更項目がありません'); return; }
   function done(){ toast('差分CSSをコピーしました'); }
   if(navigator.clipboard&&navigator.clipboard.writeText){
