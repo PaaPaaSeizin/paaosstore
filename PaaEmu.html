@@ -1750,7 +1750,11 @@ function renderDevice(angleOverride){
  $('fold-crease').style.display='none';$('fold-touch').style.display='none';
  guest.style.width=d.width+'px';guest.style.height=d.height+'px';setGuestPad(0,d.height);
  guest.style.borderRadius=d.radius+'px';
- guest.style.transform='translate3d('+bz.l+'px,'+bz.t+'px,0.6px)';
+ /* ゲスト層は本体の外にあるので、本体回転に合わせて画面中心へ置く。
+    ベゼル上下差でずれる画面中心を回転させて補正する */
+ const scx=bezel+ow/2-fw0/2,scy=bezelTop+oh/2-fh0/2;
+ const rd=rot===90?[scy,-scx]:rot===270?[-scy,scx]:rot===180?[-scx,-scy]:[scx,scy];
+ guest.style.transform='translate3d('+(fw/2-d.width/2+rd[0])+'px,'+(fh/2-d.height/2+rd[1])+'px,0.6px)';
  const frame=$('os-frame');
  frame.style.left='0';frame.style.width='100%';
  $('frame-edge').style.clipPath='none';$('frame-edge').style.borderRadius='';$('frame-edge').style.transform='';
